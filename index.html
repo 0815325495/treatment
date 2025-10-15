@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>รายการค่าใช้จ่าย Treatment</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+        }
+        /* Custom styles for number input to hide arrows */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div id="capture-area" class="w-full max-w-3xl bg-white rounded-xl shadow-lg p-6 md:p-8">
+        
+        <!-- Header -->
+        <div class="text-center mb-6 relative">
+            <h1 class="text-2xl md:text-3xl font-bold text-gray-800">รายการค่าใช้จ่ายทำ Treatment</h1>
+            <p class="text-gray-700 text-xl font-bold">(รถที่ย้ายมาจาก C0)</p>
+            <!-- Connection Status Indicator -->
+            <div id="connection-status" class="absolute top-0 right-0 flex items-center space-x-2 text-sm">
+                <div id="status-dot" class="w-3 h-3 rounded-full bg-yellow-500 animate-pulse"></div>
+                <span id="status-text" class="font-medium text-gray-500">กำลังเชื่อมต่อ...</span>
+            </div>
+        </div>
+
+        <!-- Date Picker -->
+        <div class="flex items-center justify-center space-x-2 mb-8">
+            <label for="treatment-date" class="text-lg font-medium text-gray-700">วันที่:</label>
+            <input type="date" id="treatment-date" class="border-gray-300 rounded-md shadow-sm p-2 focus:ring-indigo-500 focus:border-indigo-500">
+        </div>
+
+        <!-- Expense Table -->
+        <div class="space-y-4">
+            <!-- Table Header -->
+            <div class="hidden md:flex bg-gray-50 p-3 rounded-lg items-center space-x-2 md:space-x-4">
+                <div class="w-8 flex-shrink-0"></div> <!-- Spacer for number -->
+                <div class="flex-grow font-bold text-gray-600">รายการ</div>
+                <div class="w-4/12 font-bold text-gray-600 text-right">จำนวนเงิน (บาท)</div>
+                <div class="w-12 flex-shrink-0"></div> <!-- Spacer for delete button -->
+            </div>
+
+            <!-- Expense List Container -->
+            <div id="expense-list" class="space-y-3">
+                <!-- Expense items will be injected here by JavaScript -->
+            </div>
+        </div>
+
+        <!-- Add Item Button -->
+        <div class="mt-6">
+            <button id="add-item-btn" class="w-full flex items-center justify-center gap-2 bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 ease-in-out">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+                </svg>
+                <span>เพิ่มรายการ</span>
+            </button>
+        </div>
+
+        <!-- Divider -->
+        <hr class="my-6 border-t border-gray-200">
+
+        <!-- Total & Actions -->
+        <div class="flex justify-between items-center">
+            <!-- Share Button -->
+            <div>
+                 <button id="share-btn" class="flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 ease-in-out">
+                    <svg class="w-5 h-5" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><title>LINE</title><path d="M18.258 16.329c-.234 0-.465-.057-.675-.171a.82.82 0 01-.506-.823c.04-.498.399-2.612.447-2.829.048-.216-.01-.447-.159-.6l-.012-.012c-.177-.156-.42-.216-.651-.168-.348.072-1.938.384-3.15.633-1.212.249-2.229.18-2.658-.093-.429-.273-.87-.78-1.122-1.218-.252-.438-.348-1.011-.276-1.638.072-.627.384-1.686.48-1.962.096-.276.06-.591-.096-.828-.156-.237-.408-.396-.696-.432-.288-.036-2.502-.012-3.414.312-.912.324-1.662 1.134-1.986 2.01-.324.876-.312 2.01.036 3.06.348 1.05.99 2.022 1.83 2.85.84.828 1.818 1.458 2.886 1.866 1.068.408 2.13.582 3.12.51.99-.072 2.22-.42 3.234-1.002.324-.18.66-.366.972-.546.312-.18.636-.366.912-.522.276-.156.492-.246.612-.282.12-.036.216-.048.264-.048.048 0 .084.012.12.024.036.012.06.036.084.06.024.024.036.06.048.096.012.036.012.084.012.132 0 .288-.096.933-.264 1.812-.168.879-.396 1.71-.672 2.49-.276.78-.6 1.512-.948 2.19-.348.678-.72 1.326-1.08 1.926-.12.204-.168.432-.132.66.036.228.168.432.36.564.192.132.42.18.648.132.228-.048.42-.18.54-.372.384-.648.78-1.332 1.164-2.046.384-.714.732-1.47.996-2.226.264-.756.492-1.548.672-2.37.18-.822.288-1.5.324-2.022.036-.522.024-1.086-.036-1.686l-.012-.06c-.012-.48.168-.924.504-1.218.336-.294.78-.42 1.224-.348.444.072 1.056.348 1.836.828.78.48 1.458.858 2.028 1.122.57.264 1.152.264 1.746.012.594-.252 1.02-.732 1.182-1.338.162-.606.06-1.242-.264-1.746-.252-.42-.6-.822-1.008-1.212s-.87-.75-1.368-1.086c-.168-.12-.36-.216-.564-.288z"/></svg>
+                    <span>ส่ง LINE</span>
+                </button>
+            </div>
+
+            <!-- Total -->
+            <div class="flex items-center text-right">
+                <span class="text-xl font-bold text-gray-800">ยอดรวม:</span>
+                <span id="total-amount" class="text-2xl font-bold text-indigo-600 ml-4 w-40">0.00</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Modal (Fallback) -->
+    <div id="image-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50">
+        <div class="bg-white p-4 rounded-lg shadow-xl max-w-lg w-full text-center relative">
+            <button id="close-modal-btn" class="absolute -top-2 -right-2 text-white bg-gray-800 rounded-full h-8 w-8 flex items-center justify-center text-xl font-bold">&times;</button>
+            <h3 class="text-lg font-semibold mb-4 text-gray-800">แชร์รูปภาพรายการค่าใช้จ่าย</h3>
+            <div id="capture-output" class="border rounded-lg overflow-hidden bg-gray-50">
+                <!-- Captured image will be placed here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        // Import the functions you need from the SDKs you need
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getDatabase, ref, set, onValue, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+          apiKey: "AIzaSyAv0dWXbEROp-a1V6BzrzNraHOf21fni28",
+          authDomain: "rice2ps.firebaseapp.com",
+          databaseURL: "https://rice2ps-default-rtdb.asia-southeast1.firebasedatabase.app",
+          projectId: "rice2ps",
+          storageBucket: "rice2ps.appspot.com", // Corrected storage bucket
+          messagingSenderId: "579541244964",
+          appId: "1:579541244964:web:28916cd6d5a1329ee24cb1",
+          measurementId: "G-LCGMDBKRQV"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const expenseList = document.getElementById('expense-list');
+            const addItemBtn = document.getElementById('add-item-btn');
+            const totalAmountEl = document.getElementById('total-amount');
+            const dateInput = document.getElementById('treatment-date');
+            const shareBtn = document.getElementById('share-btn');
+            const imageModal = document.getElementById('image-modal');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+            const captureArea = document.getElementById('capture-area');
+            const statusDot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+            
+            // --- Firebase Connection Status Listener ---
+            const connectedRef = ref(database, '.info/connected');
+            onValue(connectedRef, (snap) => {
+                if (snap.val() === true) {
+                    statusDot.className = 'w-3 h-3 rounded-full bg-green-500';
+                    statusText.textContent = 'เชื่อมต่อแล้ว';
+                    statusText.className = 'font-medium text-green-600 text-sm';
+                } else {
+                    statusDot.className = 'w-3 h-3 rounded-full bg-red-500';
+                    statusText.textContent = 'ไม่ได้เชื่อมต่อ';
+                    statusText.className = 'font-medium text-red-600 text-sm';
+                }
+            });
+
+            // --- Firebase Functions ---
+            const saveDataToFirebase = () => {
+                const date = dateInput.value;
+                if (!date) return;
+
+                const dbRef = ref(database, 'expenses/' + date);
+                const dataToSave = {};
+                const itemRows = expenseList.querySelectorAll('.item-row');
+                
+                itemRows.forEach(row => {
+                    const id = row.dataset.id;
+                    const description = row.querySelector('.item-description').value;
+                    const amount = parseFloat(row.querySelector('.amount-input').value) || 0;
+                    if (id && (description || amount > 0)) { // Only save if there's data
+                        dataToSave[id] = { description, amount };
+                    }
+                });
+
+                set(dbRef, dataToSave).catch(error => console.error("Error saving data: ", error));
+            };
+
+            const loadDataFromFirebase = (date) => {
+                if (!date) {
+                    expenseList.innerHTML = '';
+                    // Add 3 empty rows for a new date
+                    for (let i = 0; i < 3; i++) {
+                        createNewItemRow();
+                    }
+                    calculateTotal();
+                    updateItemNumbers();
+                    return;
+                };
+                
+                const dbRef = ref(database, 'expenses/' + date);
+                get(dbRef).then((snapshot) => {
+                    expenseList.innerHTML = ''; // Clear current list before loading
+                    let itemCount = 0;
+                    if (snapshot.exists()) {
+                        const data = snapshot.val();
+                        const dataKeys = Object.keys(data);
+                        itemCount = dataKeys.length;
+                        
+                        dataKeys.forEach(id => {
+                            createNewItemRow(id, data[id]);
+                        });
+                    }
+                    
+                    // Ensure there are always at least 3 rows
+                    const rowsToAdd = 3 - itemCount;
+                    if (rowsToAdd > 0) {
+                        for (let i = 0; i < rowsToAdd; i++) {
+                            createNewItemRow();
+                        }
+                    }
+
+                    calculateTotal();
+                    updateItemNumbers();
+                }).catch((err) => {
+                    console.error("Firebase read failed: ", err);
+                    // Handle UI for error state, e.g., show empty rows
+                    expenseList.innerHTML = '';
+                    for (let i = 0; i < 3; i++) {
+                        createNewItemRow();
+                    }
+                    calculateTotal();
+                    updateItemNumbers();
+                });
+            };
+
+            // Set current date as default and load data
+            const today = new Date().toISOString().split('T')[0];
+            dateInput.value = today;
+            loadDataFromFirebase(today);
+            
+            dateInput.addEventListener('change', () => {
+                loadDataFromFirebase(dateInput.value);
+            });
+
+            // --- Original Functions Modified for Firebase ---
+            const updateItemNumbers = () => {
+                const itemRows = expenseList.querySelectorAll('.item-row');
+                itemRows.forEach((row, index) => {
+                    const numberEl = row.querySelector('.item-number');
+                    if (numberEl) {
+                        numberEl.textContent = index + 1;
+                    }
+                });
+            };
+
+            const calculateTotal = () => {
+                let total = 0;
+                const amountInputs = document.querySelectorAll('.amount-input');
+                amountInputs.forEach(input => {
+                    const value = parseFloat(input.value) || 0;
+                    total += value;
+                });
+                totalAmountEl.textContent = total.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            };
+
+            const createNewItemRow = (id, data = { description: '', amount: '' }) => {
+                const itemId = id || `item-${Date.now()}-${Math.random().toString(36).substring(2)}`;
+                const itemRow = document.createElement('div');
+                itemRow.className = 'item-row flex items-start space-x-2 md:space-x-4 bg-gray-50 p-3 rounded-lg animate-fade-in';
+                itemRow.dataset.id = itemId;
+                
+                const amountValue = data.amount ? parseFloat(data.amount).toFixed(2) : '';
+
+                itemRow.innerHTML = `
+                    <div class="item-number w-8 flex-shrink-0 flex items-center justify-center font-medium text-gray-600 pt-2"></div>
+                    <div class="flex-grow">
+                        <textarea placeholder="กรอกชื่อรายการ..." class="item-description w-full p-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 resize-none overflow-y-hidden text-lg font-semibold">${data.description || ''}</textarea>
+                    </div>
+                    <div class="w-4/12">
+                        <input type="number" placeholder="0.00" value="${amountValue}" class="amount-input w-full p-2 border border-gray-300 rounded-md text-right focus:ring-indigo-500 focus:border-indigo-500 text-lg font-semibold">
+                    </div>
+                    <div class="w-12 flex-shrink-0 text-right">
+                        <button class="delete-btn text-gray-400 hover:text-red-500 transition duration-150 pt-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </div>
+                `;
+
+                expenseList.appendChild(itemRow);
+                updateItemNumbers();
+                
+                const textarea = itemRow.querySelector('.item-description');
+                textarea.style.height = 'auto';
+                textarea.style.height = `${textarea.scrollHeight}px`;
+            };
+
+            addItemBtn.addEventListener('click', () => {
+                createNewItemRow();
+                // No need to save here, the input event will handle it
+            });
+
+            expenseList.addEventListener('click', (e) => {
+                const deleteBtn = e.target.closest('.delete-btn');
+                if (deleteBtn) {
+                    const row = deleteBtn.closest('.item-row');
+                    row.remove();
+                    calculateTotal();
+                    updateItemNumbers();
+                    saveDataToFirebase();
+                }
+            });
+
+            let debounceTimer;
+            expenseList.addEventListener('input', (e) => {
+                if (e.target.classList.contains('item-description')) {
+                    const textarea = e.target;
+                    textarea.style.height = 'auto';
+                    textarea.style.height = `${textarea.scrollHeight}px`;
+                }
+                
+                calculateTotal();
+                
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => {
+                    saveDataToFirebase();
+                }, 500);
+            });
+
+            shareBtn.addEventListener('click', () => {
+                const originalButtonContent = shareBtn.innerHTML;
+                shareBtn.blur();
+                shareBtn.textContent = 'กำลังสร้างรูป...';
+                
+                html2canvas(captureArea, {
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                    onclone: (document) => {
+                        const clonedDoc = document;
+                        clonedDoc.getElementById('add-item-btn').style.visibility = 'hidden';
+                        clonedDoc.getElementById('share-btn').style.visibility = 'hidden';
+                        clonedDoc.getElementById('connection-status').style.visibility = 'hidden'; // Hide status in image
+                        clonedDoc.querySelectorAll('.delete-btn').forEach(btn => btn.style.visibility = 'hidden');
+
+                        clonedDoc.querySelectorAll('.item-row').forEach(row => {
+                            const descriptionTextarea = row.querySelector('.item-description');
+                            if (descriptionTextarea) {
+                                const descriptionDiv = clonedDoc.createElement('div');
+                                descriptionDiv.textContent = descriptionTextarea.value || '-';
+                                descriptionDiv.className = 'w-full p-2 text-lg font-black text-gray-800 break-words';
+                                descriptionTextarea.parentNode.replaceChild(descriptionDiv, descriptionTextarea);
+                            }
+
+                            const amountInput = row.querySelector('.amount-input');
+                            if (amountInput) {
+                                const amountDiv = clonedDoc.createElement('div');
+                                const amountValue = parseFloat(amountInput.value) || 0;
+                                amountDiv.textContent = amountValue.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                amountDiv.className = 'w-full p-2 text-right text-lg font-black text-gray-800';
+                                amountInput.parentNode.replaceChild(amountDiv, amountInput);
+                            }
+                        });
+                    }
+                }).then(canvas => {
+                    canvas.toBlob(async (blob) => {
+                         if (!blob) {
+                            console.error('Canvas to Blob conversion failed.');
+                            alert('ไม่สามารถสร้างไฟล์รูปภาพได้');
+                            shareBtn.innerHTML = originalButtonContent;
+                            return;
+                        }
+
+                        const file = new File([blob], 'รายการค่าใช้จ่าย.png', { type: 'image/png' });
+                        const shareData = {
+                            files: [file],
+                            title: 'รายการค่าใช้จ่ายทำ Treatment',
+                            text: `รายการค่าใช้จ่ายวันที่ ${dateInput.value}`,
+                        };
+                        
+                        if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+                             try {
+                                await navigator.share(shareData);
+                                shareBtn.innerHTML = originalButtonContent;
+                            } catch (err) {
+                                console.error('Share failed:', err);
+                                shareBtn.innerHTML = originalButtonContent;
+                            }
+                        } else {
+                            const img = new Image();
+                            img.src = canvas.toDataURL('image/png');
+                            img.className = 'w-full h-auto';
+                            const captureOutput = document.getElementById('capture-output');
+                            captureOutput.innerHTML = '';
+                            captureOutput.appendChild(img);
+                            document.getElementById('image-modal').classList.remove('hidden');
+                            shareBtn.innerHTML = originalButtonContent;
+                        }
+                    }, 'image/png');
+                }).catch(err => {
+                    console.error('oops, something went wrong!', err);
+                    alert('ไม่สามารถสร้างรูปภาพได้ กรุณาลองใหม่อีกครั้ง');
+                    shareBtn.innerHTML = originalButtonContent;
+                });
+            });
+
+            const closeModal = () => {
+                imageModal.classList.add('hidden');
+            };
+
+            closeModalBtn.addEventListener('click', closeModal);
+            imageModal.addEventListener('click', (e) => {
+                if (e.target === imageModal) {
+                    closeModal();
+                }
+            });
+        });
+    </script>
+    <style>
+      @keyframes fade-in {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .animate-fade-in {
+        animation: fade-in 0.3s ease-out forwards;
+      }
+    </style>
+</body>
+</html>
