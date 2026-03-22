@@ -331,7 +331,7 @@ input[type=checkbox]:disabled{opacity:.3;cursor:not-allowed}
 
   <div class="empty-state" id="emptyHome">
     <div class="ei">🏭</div>
-    <p>โหลด Excel จาก Firebase หรืออัปโหลดใหม่<br>จากนั้นเพิ่มโฟลเดอร์ PDF แล้วกด "จับคู่"</p>
+    <p>กำลังโหลดข้อมูลจาก Firebase...<br>หรืออัปโหลด Excel เพื่อเริ่มต้น</p>
   </div>
 
   <div id="mainContent" style="display:none">
@@ -415,7 +415,7 @@ input[type=checkbox]:disabled{opacity:.3;cursor:not-allowed}
 // ══════════════════════════════════════════════
 //  STATE
 // ══════════════════════════════════════════════
-let xlData=[], pdfMap={}, fbUrlMap={};
+let xlData=[], pdfMap={}, fbUrlMap={}, fbFolders={}; // fbFolders = {folderName: fileCount}
 let rows=[], fil=[];
 let folderReg={};
 let sel=new Set(), printed=new Set();
@@ -436,19 +436,49 @@ const LC_COLORS={C:'#79c0ff',F:'#56d364',A:'#f78166',B:'#e3b341',D:'#bc8cff',E:'
 // ══════════════════════════════════════════════
 //  FIREBASE INIT
 // ══════════════════════════════════════════════
+function setLoadingMsg(msg, pct=null, detail=''){
+  const el=document.getElementById('loadingMsg');
+  const bar=document.getElementById('loadingBar');
+  const det=document.getElementById('loadingDetail');
+  if(el) el.textContent=msg;
+  if(bar && pct!==null) bar.style.width=pct+'%';
+  if(det) det.textContent=detail;
+}
+
+function hideLoading(){
+  const ov=document.getElementById('loadingOverlay');
+  if(ov){ ov.style.opacity='0'; ov.style.transition='opacity .4s'; setTimeout(()=>ov.remove(),400); }
+}
+
 window.addEventListener('fbready',async()=>{
   fbReady=true;
   document.getElementById('fbDot').className='fb-dot ok';
   document.getElementById('fbLbl').textContent='Firebase ✓';
-  await loadFbExcel();
-  await loadFbPdfList();
+  setLoadingMsg('โหลดฐานข้อมูล Master List...', 15);
+  const xlOk = await loadFbExcel();
+  setLoadingMsg('โหลดรายชื่อโฟลเดอร์...', 35);
+  await loadFbFolders();
+  setLoadingMsg('โหลดรายการ PDF จาก Firebase...', 50);
+  const pdfOk = await loadFbPdfList();
+  setLoadingMsg('จับคู่ข้อมูล...', 85);
+  if(xlOk){
+    // มี Excel → run() ได้เลย แม้ไม่มี PDF
+    run();
+    setLoadingMsg('เสร็จแล้ว!', 100);
+    setTimeout(hideLoading, 600);
+  } else {
+    hideLoading();
+    toast('⚠️ ยังไม่มี Master List ใน Firebase — กรุณาอัปโหลด Excel ก่อน', 2);
+  }
 });
 setTimeout(()=>{
   if(!fbReady){
     document.getElementById('fbDot').className='fb-dot err';
     document.getElementById('fbLbl').textContent='Firebase ✗';
+    hideLoading();
+    toast('⚠️ เชื่อมต่อ Firebase ไม่ได้ — ทำงานแบบ Offline', 2);
   }
-},6000);
+},8000);
 
 // ══════════════════════════════════════════════
 //  FIREBASE — โหลด Excel จาก Realtime DB
@@ -461,34 +491,59 @@ async function loadFbExcel(){
       const data=snap.val();
       xlData=data.rows||[];
       showXlLoaded(data.filename||'Master List',xlData.length,data.cols||[]);
-      chkReady();
-      toast(`☁️ โหลดฐานข้อมูล ${xlData.length.toLocaleString()} แถว จาก Firebase`);
+      return true;
     }
-  }catch(e){ console.warn('loadFbExcel:',e); }
+    return false;
+  }catch(e){ console.warn('loadFbExcel:',e); return false; }
 }
 
 // ══════════════════════════════════════════════
-//  FIREBASE — โหลดรายชื่อ PDF (URL map)
+//  FIREBASE — โหลดรายชื่อ PDF (URL map) แบบเร็ว
 // ══════════════════════════════════════════════
 async function loadFbPdfList(){
   try{
     const {storage,ref,listAll,getDownloadURL}=window._fb;
     const res=await listAll(ref(storage,'pdfs/'));
-    let n=0;
-    // โหลด URL แบบ batch (ไม่ await ทีละตัว เร็วกว่า)
-    const tasks=res.items.map(async item=>{
-      try{
-        const vin=item.name.replace(/\.pdf$/i,'').trim().toUpperCase();
-        if(!fbUrlMap[vin]){ fbUrlMap[vin]=await getDownloadURL(item); n++; }
-      }catch(e){}
-    });
-    await Promise.all(tasks);
-    if(n>0){
-      document.getElementById('fbPdfCnt').textContent=`Firebase: ${n} ไฟล์`;
-      document.getElementById('fbPdfInfo').style.display='';
-      chkReady();
+    if(!res.items.length){ chkReady(); return true; } // Firebase ว่าง แต่ไม่ block
+    let done=0;
+    const BATCH=20;
+    for(let i=0;i<res.items.length;i+=BATCH){
+      const batch=res.items.slice(i,i+BATCH);
+      await Promise.all(batch.map(async item=>{
+        try{
+          const vin=item.name.replace(/\.pdf$/i,'').trim().toUpperCase();
+          if(!fbUrlMap[vin]){ fbUrlMap[vin]=await getDownloadURL(item); }
+          done++;
+        }catch(e){}
+      }));
+      const pct=50+Math.round(done/res.items.length*35);
+      setLoadingMsg(`โหลด PDF URL: ${done}/${res.items.length}`, pct, `กำลังโหลด... (${Math.round(done/res.items.length*100)}%)`);
     }
-  }catch(e){ console.warn('loadFbPdfList:',e); }
+    const fbN=Object.keys(fbUrlMap).length;
+    document.getElementById('fbPdfCnt').textContent=`Firebase: ${fbN} ไฟล์`;
+    document.getElementById('fbPdfInfo').style.display=fbN?'':'none';
+    chkReady();
+    return true;
+  }catch(e){ console.warn('loadFbPdfList:',e); return true; }
+}
+
+// ══════════════════════════════════════════════
+//  FIREBASE — โหลด/บันทึก Folder Registry
+// ══════════════════════════════════════════════
+async function loadFbFolders(){
+  try{
+    const {db,dbRef,get,child}=window._fb;
+    const snap=await get(child(dbRef(db),'uploadedFolders'));
+    if(snap.exists()) fbFolders=snap.val()||{};
+    console.log('Loaded fbFolders:', Object.keys(fbFolders));
+  }catch(e){ console.warn('loadFbFolders:',e); }
+}
+
+async function saveFbFolders(){
+  try{
+    const {db,dbRef,set}=window._fb;
+    await set(dbRef(db,'uploadedFolders'), fbFolders);
+  }catch(e){ console.warn('saveFbFolders:',e); }
 }
 
 // ══════════════════════════════════════════════
@@ -584,7 +639,8 @@ document.getElementById('iPdf').onchange=e=>addFolders(e.target.files);
 
 function addFolders(files){
   if(!files.length) return;
-  // จัดกลุ่มโฟลเดอร์
+
+  // ── จัดกลุ่มโฟลเดอร์ ──
   const folderFiles={};
   for(const f of files){
     if(!f.name.toLowerCase().endsWith('.pdf')) continue;
@@ -597,46 +653,73 @@ function addFolders(files){
     folderFiles[fn].push(f);
   }
 
-  let totalAdded=0, totalDupe=0;
+  let totalAdded=0, totalSkippedFolder=0;
   const newFiles=[];
+  const skippedFolders=[], newFolderNames=[];
+
   for(const[fn,flist]of Object.entries(folderFiles)){
-    let added=0,dupe=0;
+    // ── ตรวจชื่อโฟลเดอร์ซ้ำกับ Firebase ──
+    if(fbFolders[fn]){
+      skippedFolders.push(fn);
+      totalSkippedFolder++;
+      toast(`⚠️ โฟลเดอร์ "${fn}" เคยอัปโหลดแล้ว (${fbFolders[fn]} ไฟล์) — ข้ามไป`,2);
+      continue;
+    }
+    // ── ตรวจซ้ำกับ local ──
+    if(folderReg[fn]){
+      toast(`⚠️ โฟลเดอร์ "${fn}" ถูกเพิ่มในเซสชันนี้แล้ว — ข้ามไป`,2);
+      continue;
+    }
+
+    let added=0;
     for(const f of flist){
       const vin=f.name.replace(/\.pdf$/i,'').trim().toUpperCase();
-      if(pdfMap[vin]||fbUrlMap[vin]){dupe++;totalDupe++;continue}
+      if(pdfMap[vin]||fbUrlMap[vin]) continue; // ไฟล์ซ้ำ ข้ามแต่ไม่ block โฟลเดอร์
       pdfMap[vin]=f; newFiles.push(f); added++; totalAdded++;
     }
-    folderReg[fn]=(folderReg[fn]||0)+added;
-    if(dupe>0) toast(`⚠️ "${fn}": ซ้ำ ${dupe} ไฟล์ — ข้ามแล้ว`,2);
+    if(added>0){
+      folderReg[fn]=added;
+      newFolderNames.push(fn);
+    }
   }
 
   document.getElementById('iPdf').value='';
   updatePdfUI(); chkReady();
 
-  const fnames=Object.keys(folderFiles).join(', ');
-  let msg=`✅ เพิ่ม ${Object.keys(folderFiles).length} โฟลเดอร์ — ${totalAdded.toLocaleString()} ไฟล์`;
-  if(totalDupe>0) msg+=`\n⚠️ ซ้ำ ${totalDupe} ไฟล์ ข้ามไปแล้ว`;
-  toast(msg,totalDupe>0?2:0);
+  if(newFolderNames.length>0){
+    toast(`✅ เพิ่ม ${newFolderNames.length} โฟลเดอร์ — ${totalAdded.toLocaleString()} ไฟล์`);
+  }
+  if(skippedFolders.length>0){
+    toast(`🚫 ข้าม ${skippedFolders.length} โฟลเดอร์ที่เคยอัปโหลดแล้ว: ${skippedFolders.join(', ')}`,2);
+  }
 
-  // อัปโหลด PDF ขึ้น Firebase
-  if(fbReady && newFiles.length>0) uploadPdfBatch(newFiles);
+  // ── อัปโหลด PDF ขึ้น Firebase (เฉพาะโฟลเดอร์ใหม่) ──
+  if(fbReady && newFiles.length>0) uploadPdfBatch(newFiles, newFolderNames);
 }
 
-async function uploadPdfBatch(files){
+async function uploadPdfBatch(files, folderNames=[]){
   const prog=document.getElementById('pdfProg');
   const bar=document.getElementById('pdfProgBar');
   const lbl=document.getElementById('pdfProgLbl');
   prog.classList.add('show');
-  let done=0;
+  bar.style.width='0%';
+  let done=0, fail=0;
   const {storage,ref,uploadBytesResumable,getDownloadURL}=window._fb;
 
-  // อัปโหลดแบบ concurrent (5 ไฟล์พร้อมกัน)
-  const CONCUR=5;
+  // นับไฟล์ต่อโฟลเดอร์ สำหรับบันทึกลง DB
+  const folderCount={};
+  for(const f of files){
+    const fn=(f.webkitRelativePath||'').split('/')[0]||'ไม่ทราบชื่อ';
+    folderCount[fn]=(folderCount[fn]||0)+1;
+  }
+
+  // อัปโหลดแบบ concurrent (8 ไฟล์พร้อมกัน)
+  const CONCUR=8;
   for(let i=0;i<files.length;i+=CONCUR){
     const batch=files.slice(i,i+CONCUR);
     await Promise.all(batch.map(async f=>{
       const vin=f.name.replace(/\.pdf$/i,'').trim().toUpperCase();
-      if(fbUrlMap[vin]){done++;return;}
+      if(fbUrlMap[vin]){ done++; return; } // มีใน map แล้ว ข้าม
       try{
         const storRef=ref(storage,'pdfs/'+f.name);
         await new Promise((res,rej)=>{
@@ -645,20 +728,30 @@ async function uploadPdfBatch(files){
             fbUrlMap[vin]=await getDownloadURL(task.snapshot.ref); res();
           });
         });
-      }catch(e){ console.warn('upload err:',f.name); }
+      }catch(e){ console.warn('upload err:',f.name); fail++; }
       done++;
     }));
     const pct=Math.round(done/files.length*100);
     bar.style.width=pct+'%';
-    lbl.textContent=`☁️ อัปโหลด Firebase: ${done}/${files.length} (${pct}%)`;
+    lbl.textContent=`☁️ อัปโหลด: ${done}/${files.length} ไฟล์ (${pct}%)`;
   }
-  lbl.textContent=`✅ อัปโหลด Firebase เสร็จ ${done} ไฟล์`;
-  setTimeout(()=>prog.classList.remove('show'),3000);
 
-  // อัปเดต count
-  document.getElementById('fbPdfCnt').textContent=`Firebase: ${Object.keys(fbUrlMap).length} ไฟล์`;
+  // ── บันทึกชื่อโฟลเดอร์ที่อัปโหลดสำเร็จลง Firebase DB ──
+  for(const fn of folderNames){
+    if(folderCount[fn]) fbFolders[fn]=folderCount[fn];
+  }
+  await saveFbFolders();
+
+  // ── อัปเดต UI ──
+  const totalFb=Object.keys(fbUrlMap).length;
+  document.getElementById('fbPdfCnt').textContent=`Firebase: ${totalFb} ไฟล์`;
   document.getElementById('fbPdfInfo').style.display='';
-  toast(`☁️ อัปโหลด Firebase สำเร็จ ${done} ไฟล์`);
+  lbl.textContent=`✅ อัปโหลดเสร็จ ${done} ไฟล์${fail>0?' (ผิดพลาด '+fail+')':''}`;
+  setTimeout(()=>prog.classList.remove('show'),4000);
+  toast(`☁️ อัปโหลด Firebase สำเร็จ ${done-fail} ไฟล์`+(fail>0?` ⚠️ ผิดพลาด ${fail}`:''));
+
+  // รีเฟรชข้อมูลทันทีหลังอัปโหลดเสร็จ
+  run();
 }
 
 async function uploadToStorage(file,path,progId,barId,lblId){
@@ -683,10 +776,16 @@ function updatePdfUI(){
   const total=Object.keys(pdfMap).length;
   document.getElementById('pdfTotalBadge').textContent=`${total.toLocaleString()} ไฟล์`;
   document.getElementById('btnClrPdf').style.display=total?'':'none';
-  document.getElementById('ftags').innerHTML=Object.entries(folderReg).map(([n,c])=>
-    `<span class="ftag">📁 ${n} <span style="color:var(--a2)">(${c})</span>
+  // local folders
+  const localTags=Object.entries(folderReg).map(([n,c])=>
+    `<span class="ftag" style="border-color:rgba(247,129,102,.4)">📁 ${n} <span style="color:var(--a2)">(${c})</span>
      <span class="rm" onclick="removeFolder('${encodeURIComponent(n)}')" title="ลบ">✕</span></span>`
   ).join('');
+  // firebase folders (read-only tags)
+  const fbTags=Object.entries(fbFolders).map(([n,c])=>
+    `<span class="ftag" style="border-color:rgba(121,192,255,.4)">☁️ ${n} <span style="color:var(--a2)">(${c})</span></span>`
+  ).join('');
+  document.getElementById('ftags').innerHTML=fbTags+localTags;
 }
 
 function removeFolder(enc){
@@ -710,14 +809,16 @@ function clrPdf(){
 }
 
 function chkReady(){
-  const hasPdf=Object.keys(pdfMap).length>0||Object.keys(fbUrlMap).length>0;
-  document.getElementById('runBtn').disabled=!(xlData.length&&hasPdf);
+  // กดได้ทันทีที่มี xlData — ไม่ต้องรอ PDF
+  document.getElementById('runBtn').disabled=!xlData.length;
 }
 
 // ══════════════════════════════════════════════
 //  RUN
 // ══════════════════════════════════════════════
 function run(){
+  if(!xlData.length){ toast('❌ ยังไม่มีข้อมูล Master List',1); return; }
+  if(!Object.keys(pdfMap).length && !Object.keys(fbUrlMap).length) toast('⚠️ ไม่มีไฟล์ PDF — จะแสดงสถานะ ❌ ทั้งหมด',2);
   rows=[]; sel.clear();
   const mv=new Set(xlData.filter(r=>r.Loc).map(r=>r.VIN));
   for(const r of xlData.filter(r=>r.Loc)){
@@ -979,7 +1080,8 @@ function upBar(){
 function prtOne(vin){
   const r=rows.find(x=>x.VIN===vin);
   if(!r||r.St==='miss'){toast('❌ ไม่พบไฟล์ PDF',1);return}
-  pendingPrint=[r]; openModal();
+  pendingPrint=[r];
+  openModal();
 }
 function openModal(){
   if(!pendingPrint.length){
@@ -995,84 +1097,105 @@ function openModal(){
   ).join('');
   document.getElementById('mo').classList.add('open');
 }
-function closeModal(){ document.getElementById('mo').classList.remove('open'); pendingPrint=[]; }
+function closeModal(){ document.getElementById('mo').classList.remove('open'); }
 
-// ── Print via hidden iframe (ไม่ต้อง popup / window.open) ──
-function printViaIframe(blobUrl){
-  return new Promise(res=>{
-    const iframe=document.getElementById('printFrame');
-    iframe.onload=()=>{
-      try{
-        iframe.contentWindow.focus();
-        iframe.contentWindow.print();
-      }catch(e){ console.warn('iframe print err:',e); }
-      setTimeout(res, 1500);
-    };
-    iframe.src=blobUrl;
-  });
-}
-
-async function getBlobUrl(r){
-  if(r.FO){
-    return URL.createObjectURL(r.FO);
-  }
+// ── Print: โหลด blob ก่อนเสมอ แล้วใช้ hidden <a> + window.print() ──
+async function fetchBlob(r){
+  // Local file object → สร้าง blob URL ทันที
+  if(r.FO) return URL.createObjectURL(r.FO);
+  // Firebase URL → fetch เป็น blob ก่อน (หลีกเลี่ยง cross-origin)
   if(r.FbUrl){
     try{
-      const resp=await fetch(r.FbUrl);
-      if(!resp.ok) throw new Error('fetch failed');
-      const blob=await resp.blob();
+      const resp = await fetch(r.FbUrl, {mode:'cors'});
+      if(!resp.ok) throw new Error('HTTP '+resp.status);
+      const blob = await resp.blob();
       return URL.createObjectURL(blob);
     }catch(e){
-      // fallback: เปิด tab ใหม่ถ้า fetch ไม่ได้ (CORS)
-      console.warn('fetch blob failed, fallback to window.open',e);
+      console.warn('fetchBlob failed:', e.message);
       return null;
     }
   }
   return null;
 }
 
+// พิมพ์ไฟล์เดียว: เปิด tab ใหม่พร้อม blob URL แล้วรอให้ PDF โหลดเสร็จก่อน print()
+function printBlob(blobUrl){
+  return new Promise(resolve=>{
+    const win = window.open(blobUrl, '_blank');
+    if(!win){
+      // popup blocked → fallback: download แทน
+      const a = document.createElement('a');
+      a.href = blobUrl; a.download = 'print.pdf';
+      a.click();
+      toast('⚠️ Chrome block popup — ไฟล์ถูกดาวน์โหลดแทน กรุณาเปิดพิมพ์เอง', 2);
+      setTimeout(resolve, 1000);
+      return;
+    }
+    // รอให้ PDF render เสร็จใน tab ใหม่ก่อนสั่ง print
+    // Chrome ใช้เวลาประมาณ 1.5–3 วินาทีสำหรับ PDF viewer
+    const checkReady = () => {
+      try{
+        // ถ้า tab ยังโหลดอยู่ document.readyState = 'loading'
+        if(win.document && win.document.readyState === 'complete'){
+          setTimeout(()=>{
+            try{ win.print(); }catch(e){}
+            setTimeout(resolve, 1500);
+          }, 800); // รอ PDF viewer render อีก 800ms หลัง complete
+        } else {
+          setTimeout(checkReady, 300);
+        }
+      }catch(e){
+        // cross-origin: ใช้ setTimeout fixed แทน
+        setTimeout(()=>{
+          try{ win.print(); }catch(e){}
+          setTimeout(resolve, 1500);
+        }, 2500);
+      }
+    };
+    // เริ่มตรวจสอบหลัง 500ms (ให้ window เปิดก่อน)
+    setTimeout(checkReady, 500);
+  });
+}
+
 async function doPrint(){
+  const list=[...pendingPrint];
+  pendingPrint=[];
   closeModal();
-  const list=[...pendingPrint]; pendingPrint=[];
-  if(!list.length) return;
+  if(!list.length){ toast('❌ ไม่มีรายการพิมพ์',1); return; }
   document.getElementById('notice').className='notice on';
-
   let done=0, fail=0;
-  toast(`🖨 กำลังพิมพ์ ${list.length} ไฟล์...`);
+  toast(`🖨 กำลังเตรียมพิมพ์ ${list.length} ไฟล์...`);
 
-  for(const r of list){
+  for(let i=0;i<list.length;i++){
+    const r=list[i];
+    toast(`🖨 [${i+1}/${list.length}] ${r.VIN}`);
     try{
-      const blobUrl=await getBlobUrl(r);
+      const blobUrl = await fetchBlob(r);
       if(blobUrl){
-        await printViaIframe(blobUrl);
-        // revoke หลังพิมพ์
-        setTimeout(()=>URL.revokeObjectURL(blobUrl), 3000);
+        await printBlob(blobUrl);
+        setTimeout(()=>URL.revokeObjectURL(blobUrl), 5000);
         done++;
-      } else if(r.FbUrl){
-        // fallback window.open (กรณี CORS block fetch)
-        const w=window.open(r.FbUrl,'_blank');
-        if(w){ setTimeout(()=>{ try{w.print();}catch(e){} },2000); done++; }
-        else { fail++; toast('⚠️ เบราว์เซอร์ block popup — กรุณาอนุญาต Popup แล้วลองใหม่',2); }
-        await new Promise(res=>setTimeout(res,2500));
-      } else { fail++; }
+      } else {
+        // fetchBlob ไม่ได้เลย → เปิด Firebase URL ตรงๆ
+        await printBlob(r.FbUrl);
+        done++;
+      }
       printed.add(r.VIN);
     }catch(e){
-      console.warn('print err:',r.VIN, e);
+      console.warn('doPrint error:', r.VIN, e);
       fail++;
     }
-    // หน่วงเวลาระหว่างไฟล์ให้เครื่องพิมพ์รับงาน
-    if(list.indexOf(r)<list.length-1)
-      await new Promise(res=>setTimeout(res,800));
+    // หน่วงก่อนไฟล์ถัดไป
+    if(i < list.length-1)
+      await new Promise(res=>setTimeout(res, 1000));
   }
 
   updateStats(); renderTbl();
   buildYardCards();
   if(activeYard) buildLocCards(activeYard);
 
-  if(fail===0)
-    toast(`✅ ส่งพิมพ์ ${done} ไฟล์เรียบร้อย 🟢`);
-  else
-    toast(`⚠️ พิมพ์สำเร็จ ${done} ไฟล์ / ไม่สำเร็จ ${fail} ไฟล์`,2);
+  if(fail===0) toast(`✅ ส่งพิมพ์ ${done} ไฟล์เรียบร้อย 🟢`);
+  else toast(`⚠️ สำเร็จ ${done} / ไม่สำเร็จ ${fail} ไฟล์`, 2);
 }
 
 // ══════════════════════════════════════════════
@@ -1134,7 +1257,15 @@ function toast(msg,err=0){
 }
 </script>
 
-<!-- Hidden iframe for printing — ไม่ต้องการ popup -->
-<iframe id="printFrame" style="display:none;position:fixed;top:-9999px;left:-9999px;width:1px;height:1px" tabindex="-1"></iframe>
+<!-- Loading overlay -->
+<div id="loadingOverlay" style="position:fixed;inset:0;background:var(--bg);z-index:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">
+  <div style="font-size:48px">🏭</div>
+  <div style="font-size:18px;font-weight:700">Yard PDF Matcher</div>
+  <div style="font-size:13px;color:var(--t2)" id="loadingMsg">กำลังเชื่อมต่อ Firebase...</div>
+  <div style="width:260px;height:4px;background:var(--bd);border-radius:2px;overflow:hidden;margin-top:4px">
+    <div id="loadingBar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--a2),var(--a3));border-radius:2px;transition:width .4s"></div>
+  </div>
+  <div style="font-size:11px;color:var(--t2);margin-top:4px" id="loadingDetail"></div>
+</div>
 </body>
 </html>
