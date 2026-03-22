@@ -1,417 +1,1140 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>รายการค่าใช้จ่าย Treatment</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <style>
-        body {
-            font-family: 'Sarabun', sans-serif;
-        }
-        /* Custom styles for number input to hide arrows */
-        input[type=number]::-webkit-inner-spin-button,
-        input[type=number]::-webkit-outer-spin-button {
-            -webkit-appearance: none;
-            margin: 0;
-        }
-        input[type=number] {
-            -moz-appearance: textfield;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yard PDF Matcher — OCPB</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script type="module">
+import { initializeApp }           from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getStorage, ref, uploadBytesResumable, getDownloadURL, listAll }
+                                   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+import { getDatabase, ref as dbRef, set, get, child }
+                                   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const cfg = {
+  apiKey:"AIzaSyAovnzXcNwFwCzZ-UUWpCdgQ5Fh8kN7kGU",
+  authDomain:"trearment-702a0.firebaseapp.com",
+  databaseURL:"https://trearment-702a0-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"trearment-702a0",
+  storageBucket:"trearment-702a0.firebasestorage.app",
+  messagingSenderId:"421442837887",
+  appId:"1:421442837887:web:65eb8c2dd0aeb5ef700e4a"
+};
+const app     = initializeApp(cfg);
+const storage = getStorage(app);
+const db      = getDatabase(app);
+window._fb = { storage, db, ref, dbRef, uploadBytesResumable, getDownloadURL, listAll, set, get, child };
+window.dispatchEvent(new Event('fbready'));
+</script>
+<style>
+:root{
+  --bg:#0d1117;--s1:#161b22;--s2:#21262d;--bd:#30363d;
+  --a:#f78166;--a2:#79c0ff;--a3:#56d364;--w:#e3b341;
+  --t:#e6edf3;--t2:#8b949e;
+  --F:'IBM Plex Sans Thai',sans-serif;--M:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--t);font-family:var(--F);min-height:100vh}
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(121,192,255,.025)1px,transparent 1px),linear-gradient(90deg,rgba(121,192,255,.025)1px,transparent 1px);
+  background-size:40px 40px;pointer-events:none;z-index:0}
+
+/* Layout */
+.app{position:relative;z-index:1;display:grid;grid-template-columns:290px 1fr;grid-template-rows:52px 1fr;min-height:100vh}
+.topbar{grid-column:1/-1;background:var(--s1);border-bottom:1px solid var(--bd);padding:0 18px;display:flex;align-items:center;gap:10px}
+.badge{background:var(--a);color:#fff;font-family:var(--M);font-size:10px;font-weight:700;padding:3px 8px;border-radius:4px;letter-spacing:.1em}
+.topbar h1{font-size:17px;font-weight:700}
+.top-sub{font-size:11px;color:var(--t2);margin-left:auto;font-family:var(--M)}
+.fb-pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--t2);font-family:var(--M);padding:3px 10px;border:1px solid var(--bd);border-radius:20px}
+.fb-dot{width:6px;height:6px;border-radius:50%;background:var(--bd);transition:all .3s}
+.fb-dot.ok{background:var(--a3);box-shadow:0 0 5px var(--a3)}
+.fb-dot.err{background:var(--a)}
+
+/* Sidebar */
+.sidebar{background:var(--s1);border-right:1px solid var(--bd);overflow-y:auto;display:flex;flex-direction:column}
+.sb-sec{padding:13px 15px;border-bottom:1px solid var(--bd)}
+.sb-title{font-size:10px;font-family:var(--M);color:var(--t2);text-transform:uppercase;letter-spacing:.1em;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+.sb-badge{background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:1px 7px;font-size:10px;color:var(--a2)}
+
+/* Upload zones */
+.dz{border:2px dashed var(--bd);border-radius:10px;padding:11px;text-align:center;cursor:pointer;transition:all .2s;background:var(--s2);margin-bottom:8px}
+.dz:hover{border-color:var(--a2);background:#161f2e}
+.dz input{display:none}
+.dz-icon{font-size:20px;display:block;margin-bottom:3px}
+.dz h4{font-size:12px;font-weight:600;margin-bottom:2px}
+.dz p{font-size:11px;color:var(--t2);line-height:1.5}
+.dz.xl-ok{border:2px solid var(--a3);cursor:default}
+.xl-loaded-info{font-size:11px;color:var(--a3);margin-bottom:6px;display:flex;align-items:center;gap:5px}
+.xl-loaded-info .ri{cursor:pointer;color:var(--a);font-size:11px;margin-left:auto;border:1px solid var(--bd);border-radius:4px;padding:1px 6px}
+.xl-loaded-info .ri:hover{border-color:var(--a);background:rgba(247,129,102,.1)}
+
+.info-pill{display:inline-flex;align-items:center;gap:5px;background:var(--s2);border:1px solid var(--bd);border-radius:20px;padding:3px 10px;font-size:11px;font-family:var(--M);margin-bottom:5px}
+.dot{width:6px;height:6px;border-radius:50%}
+.dot.g{background:var(--a3);box-shadow:0 0 5px var(--a3)}.dot.o{background:var(--a);box-shadow:0 0 5px var(--a)}
+.col-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.chip{padding:2px 7px;border-radius:4px;font-size:10px;font-family:var(--M);border:1px solid var(--bd);color:var(--t2)}
+.chip.ok{border-color:var(--a3);color:var(--a3)}.chip.no{opacity:.4}
+
+/* PDF upload */
+.folder-btns{display:flex;gap:6px;margin-bottom:7px}
+.fadd{flex:1;padding:6px 0;border-radius:6px;border:1px solid var(--a);background:transparent;color:var(--a);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--F);transition:all .15s}
+.fadd:hover{background:var(--a);color:#fff}
+.fclr{padding:6px 10px;border-radius:6px;border:1px solid var(--bd);background:transparent;color:var(--t2);font-size:12px;cursor:pointer;font-family:var(--F)}
+.fclr:hover{border-color:var(--a);color:var(--a)}
+.ftags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.ftag{display:inline-flex;align-items:center;gap:4px;background:var(--s1);border:1px solid var(--bd);border-radius:4px;padding:2px 7px;font-size:10px;font-family:var(--M);color:var(--t2)}
+.ftag .rm{cursor:pointer;color:var(--a);font-size:11px;line-height:1}.ftag .rm:hover{color:#ff9580}
+
+/* Progress */
+.up-progress{background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:9px;display:none;margin-bottom:6px}
+.up-progress.show{display:block}
+.up-bar-wrap{background:var(--bg);border-radius:3px;height:4px;margin:5px 0;overflow:hidden}
+.up-bar{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--a2),var(--a3));transition:width .3s}
+.up-lbl{font-size:10px;color:var(--t2);font-family:var(--M)}
+
+/* Run */
+.run-btn{width:100%;padding:11px;background:var(--a);color:#fff;border:none;border-radius:8px;font-family:var(--F);font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;margin-bottom:10px}
+.run-btn:hover{background:#ff9580;transform:translateY(-1px);box-shadow:0 6px 18px rgba(247,129,102,.3)}
+.run-btn:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sc{background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:9px;text-align:center}
+.sn{font-family:var(--M);font-size:18px;font-weight:700;line-height:1;margin-bottom:2px}
+.sl{font-size:10px;color:var(--t2)}
+.sc.ok{border-color:rgba(86,211,100,.4)}.ok .sn{color:var(--a3)}
+.sc.miss{border-color:rgba(247,129,102,.4)}.miss .sn{color:var(--a)}
+.sc.tot{border-color:rgba(121,192,255,.4)}.tot .sn{color:var(--a2)}
+.sc.prn{border-color:rgba(227,179,65,.4)}.prn .sn{color:var(--w)}
+.notice{background:var(--s2);border:1px solid var(--w);border-radius:8px;padding:10px 12px;font-size:11px;color:var(--w);line-height:1.6;display:none}
+.notice.on{display:block}
+
+/* Main */
+.main{overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.empty-state{text-align:center;padding:60px 20px;color:var(--t2)}
+.empty-state .ei{font-size:48px;margin-bottom:10px}
+.empty-state p{font-size:13px}
+
+/* ═══ CARD SECTION ═══ */
+.card-section{background:var(--s1);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.cs-header{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.cs-title{font-size:11px;font-weight:700;font-family:var(--M);color:var(--t2);text-transform:uppercase;letter-spacing:.08em}
+.breadcrumb{display:flex;align-items:center;gap:6px;font-size:12px;margin-left:8px}
+.bc-item{color:var(--a2);cursor:pointer;font-weight:600}.bc-item:hover{text-decoration:underline}
+.bc-sep{color:var(--bd)}
+.bc-cur{color:var(--t);font-weight:600}
+.back-btn{padding:4px 10px;border-radius:6px;border:1px solid var(--bd);background:transparent;color:var(--t2);font-size:11px;cursor:pointer;font-family:var(--F);transition:all .15s;margin-left:auto}
+.back-btn:hover{border-color:var(--a2);color:var(--a2)}
+
+/* Yard cards */
+.yard-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
+.yard-card{border:2px solid var(--bd);border-radius:11px;padding:14px 12px;cursor:pointer;transition:all .22s;text-align:center;position:relative;overflow:hidden;background:var(--s2)}
+.yard-card .yc-glow{position:absolute;inset:0;opacity:0;transition:opacity .22s;pointer-events:none;background:radial-gradient(circle at 50% 0%,rgba(121,192,255,.12),transparent 70%)}
+.yard-card:hover .yc-glow{opacity:1}
+.yard-card:hover{border-color:var(--a2);transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+/* สีตามสถานะ */
+.yard-card.has-pdf{border-color:rgba(86,211,100,.5);background:rgba(86,211,100,.04)}
+.yard-card.has-pdf .yc-glow{background:radial-gradient(circle at 50% 0%,rgba(86,211,100,.12),transparent 70%)}
+.yard-card.all-printed{border-color:var(--a3);background:rgba(86,211,100,.12)}
+.yard-card.all-printed .yc-glow{background:radial-gradient(circle at 50% 100%,rgba(86,211,100,.25),transparent 70%)}
+.yard-card.active{box-shadow:0 0 0 2px var(--a2);transform:translateY(-3px)}
+.yc-name{font-size:22px;font-weight:700;font-family:var(--M);color:var(--a2);margin-bottom:5px;position:relative;z-index:1}
+.yard-card.has-pdf .yc-name{color:var(--a3)}
+.yard-card.all-printed .yc-name{color:var(--a3)}
+.yc-info{font-size:11px;color:var(--t2);line-height:1.6;position:relative;z-index:1}
+.yc-prog-wrap{height:4px;background:var(--bd);border-radius:2px;margin-top:9px;overflow:hidden;position:relative;z-index:1}
+.yc-prog{height:100%;border-radius:2px;transition:width .5s;background:var(--a3)}
+.yc-status{position:absolute;top:6px;right:8px;font-size:14px;z-index:1}
+
+/* Location cards */
+.loc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.loc-card{border:2px solid var(--bd);border-radius:9px;padding:12px 10px;cursor:pointer;transition:all .2s;text-align:center;background:var(--s2);position:relative;overflow:hidden}
+.loc-card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.loc-card.has-pdf{border-color:rgba(86,211,100,.4);background:rgba(86,211,100,.04)}
+.loc-card.all-printed{border-color:var(--a3);background:rgba(86,211,100,.13)}
+.loc-card.active{box-shadow:0 0 0 2px var(--a2)}
+.lc-name{font-size:18px;font-weight:700;font-family:var(--M);margin-bottom:3px;position:relative;z-index:1}
+.lc-info{font-size:10px;color:var(--t2);line-height:1.5;position:relative;z-index:1}
+.lc-prog-wrap{height:3px;background:var(--bd);border-radius:2px;margin-top:7px;overflow:hidden;position:relative;z-index:1}
+.lc-prog{height:100%;border-radius:2px;transition:width .4s}
+/* loc letter colors */
+.LC-C .lc-name{color:#79c0ff}.LC-F .lc-name{color:#56d364}.LC-A .lc-name{color:#f78166}
+.LC-B .lc-name{color:#e3b341}.LC-D .lc-name{color:#bc8cff}.LC-E .lc-name{color:#ff7bba}
+.LC-X .lc-name{color:#8b949e}
+.loc-card.has-pdf .lc-name{color:var(--a3) !important}
+.loc-card.all-printed .lc-name{color:var(--a3) !important}
+
+/* Toolbar */
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sel-dd{padding:7px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--s1);color:var(--t);font-size:12px;cursor:pointer;font-family:var(--F);outline:none;min-width:120px}
+.sel-dd:focus{border-color:var(--a2)}
+.srch{flex:1;min-width:140px;background:var(--s1);border:1px solid var(--bd);border-radius:8px;padding:7px 12px;color:var(--t);font-family:var(--M);font-size:12px;outline:none}
+.srch:focus{border-color:var(--a2)}
+.fb2{padding:6px 11px;border-radius:8px;border:1px solid var(--bd);background:var(--s1);color:var(--t2);font-size:12px;cursor:pointer;font-family:var(--F);transition:all .15s;white-space:nowrap}
+.fb2.on{background:var(--a2);color:var(--bg);border-color:var(--a2);font-weight:600}
+.fb2:hover:not(.on){border-color:var(--t2);color:var(--t)}
+.xbtn{padding:6px 12px;border-radius:8px;border:1px solid var(--a3);background:transparent;color:var(--a3);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--F);transition:all .15s}
+.xbtn:hover{background:var(--a3);color:var(--bg)}
+
+/* Print bar */
+.pbar{display:none;position:sticky;top:0;z-index:50;background:rgba(22,31,46,.97);border:1px solid var(--a2);border-radius:10px;padding:10px 14px;align-items:center;gap:8px;backdrop-filter:blur(10px)}
+.pbar.on{display:flex}
+.pc{font-family:var(--M);font-size:13px;color:var(--a2);font-weight:600;flex:1}
+.pc span{background:var(--a2);color:var(--bg);border-radius:20px;padding:2px 9px;margin-right:5px}
+.bb{padding:7px 12px;border-radius:7px;font-family:var(--F);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;border:none;white-space:nowrap}
+.bb.print{background:var(--a3);color:var(--bg)}.bb.print:hover{filter:brightness(1.1)}
+.bb.sel{background:transparent;border:1px solid var(--a2);color:var(--a2)}.bb.sel:hover{background:var(--a2);color:var(--bg)}
+.bb.clr{background:transparent;border:1px solid var(--bd);color:var(--t2)}.bb.clr:hover{border-color:var(--a);color:var(--a)}
+
+/* Table */
+.tw{background:var(--s1);border:1px solid var(--bd);border-radius:12px;overflow:hidden;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:780px}
+thead th{background:var(--s2);padding:10px 12px;text-align:left;font-family:var(--M);font-size:10px;color:var(--t2);text-transform:uppercase;letter-spacing:.07em;border-bottom:1px solid var(--bd);white-space:nowrap}
+tbody tr{border-bottom:1px solid var(--bd);transition:background .12s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--s2)}
+tbody tr.sel{background:rgba(121,192,255,.07)}
+tbody tr.printed{background:rgba(86,211,100,.07);border-left:3px solid var(--a3)}
+tbody tr.printed.sel{background:rgba(86,211,100,.13)}
+td{padding:9px 12px;vertical-align:middle}
+.cbw{display:flex;align-items:center;justify-content:center}
+input[type=checkbox]{width:14px;height:14px;accent-color:var(--a2);cursor:pointer}
+input[type=checkbox]:disabled{opacity:.3;cursor:not-allowed}
+.vt{font-family:var(--M);font-size:12px;color:var(--a2)}
+.lb{display:inline-flex;align-items:center;justify-content:center;font-family:var(--M);font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px;min-width:44px}
+.bC{background:rgba(121,192,255,.15);color:#79c0ff}.bF{background:rgba(86,211,100,.15);color:#56d364}
+.bA{background:rgba(247,129,102,.15);color:#f78166}.bB{background:rgba(227,179,65,.15);color:#e3b341}
+.bD{background:rgba(188,140,255,.15);color:#bc8cff}.bE{background:rgba(255,123,186,.15);color:#ff7bba}
+.bX{background:rgba(139,148,158,.15);color:#8b949e}
+.yt{font-family:var(--M);font-size:11px;color:var(--w)}
+.gt{font-family:var(--M);font-size:11px;color:var(--a3)}
+.ft{font-size:11px;color:var(--t2);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:500;padding:2px 8px;border-radius:20px;white-space:nowrap}
+.sb.ok{background:rgba(86,211,100,.15);color:var(--a3)}
+.sb.miss{background:rgba(247,129,102,.15);color:var(--a)}
+.sb.warn{background:rgba(227,179,65,.15);color:var(--w)}
+.sb.prn{background:rgba(86,211,100,.22);color:var(--a3);border:1px solid rgba(86,211,100,.4)}
+.pbtn{padding:4px 9px;border-radius:5px;border:1px solid var(--bd);background:transparent;color:var(--t2);font-size:11px;cursor:pointer;font-family:var(--F);transition:all .15s;white-space:nowrap}
+.pbtn:hover{border-color:var(--a3);color:var(--a3)}
+.pbtn:disabled{opacity:.3;cursor:not-allowed}
+.pbtn.prtd{border-color:var(--a3);color:var(--a3);background:rgba(86,211,100,.08)}
+
+/* Pagination */
+.pg{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:11px;color:var(--t2)}
+.pgb{display:flex;gap:3px}
+.pgbtn{width:26px;height:26px;border-radius:5px;border:1px solid var(--bd);background:var(--s1);color:var(--t2);cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;transition:all .15s;font-family:var(--M)}
+.pgbtn:hover{border-color:var(--a2);color:var(--a2)}
+.pgbtn.on{background:var(--a2);color:var(--bg);border-color:var(--a2);font-weight:700}
+.pgbtn:disabled{opacity:.3;cursor:not-allowed}
+
+/* Modal */
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);z-index:200;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.mo.open{opacity:1;pointer-events:all}
+.md{background:var(--s1);border:1px solid var(--bd);border-radius:16px;padding:22px;max-width:500px;width:92%;max-height:80vh;overflow-y:auto}
+.md h2{font-size:16px;font-weight:700;margin-bottom:4px}
+.md .dsub{font-size:12px;color:var(--t2);margin-bottom:12px}
+.ml{max-height:200px;overflow-y:auto;border:1px solid var(--bd);border-radius:8px;margin-bottom:12px}
+.mi{display:grid;grid-template-columns:52px 1fr 70px 70px;align-items:center;gap:6px;padding:7px 12px;border-bottom:1px solid var(--bd);font-size:11px}
+.mi:last-child{border-bottom:none}
+.mi .mloc{font-family:var(--M);font-weight:600;color:var(--a2)}
+.mi .mvin{font-family:var(--M);color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ma{display:flex;gap:8px}
+.ma button{flex:1;padding:10px;border-radius:8px;font-family:var(--F);font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.bconf{background:var(--a3);color:var(--bg)}.bconf:hover{filter:brightness(1.1)}
+.bcnl{background:var(--s2);color:var(--t2);border:1px solid var(--bd)!important}.bcnl:hover{border-color:var(--a)!important;color:var(--a)}
+
+/* Toast */
+.toast{position:fixed;bottom:16px;right:16px;background:var(--s2);border:1px solid var(--bd);border-left:3px solid var(--a3);border-radius:9px;padding:10px 15px;font-size:12px;z-index:999;transform:translateY(60px);opacity:0;transition:all .3s;max-width:310px;word-break:break-all;line-height:1.5}
+.toast.on{transform:translateY(0);opacity:1}
+.toast.err{border-left-color:var(--a)}.toast.warn{border-left-color:var(--w)}
+@media(max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:52px auto 1fr}.sidebar{border-right:none;border-bottom:1px solid var(--bd);max-height:340px}}
+</style>
 </head>
-<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+<body>
+<div class="app">
 
-    <div id="capture-area" class="w-full max-w-3xl bg-white rounded-xl shadow-lg p-6 md:p-8">
-        
-        <!-- Header -->
-        <div class="text-center mb-6 relative">
-            <h1 class="text-2xl md:text-3xl font-bold text-gray-800">รายการค่าใช้จ่ายทำ Treatment</h1>
-            <p class="text-gray-700 text-xl font-bold">(รถที่ย้ายมาจาก C0)</p>
-            <!-- Connection Status Indicator -->
-            <div id="connection-status" class="absolute top-0 right-0 flex items-center space-x-2 text-sm">
-                <div id="status-dot" class="w-3 h-3 rounded-full bg-yellow-500 animate-pulse"></div>
-                <span id="status-text" class="font-medium text-gray-500">กำลังเชื่อมต่อ...</span>
-            </div>
-        </div>
+<!-- Topbar -->
+<div class="topbar">
+  <div class="badge">OCPB</div>
+  <h1>Yard PDF Matcher</h1>
+  <span class="top-sub" id="topSub">พร้อมใช้งาน</span>
+  <div class="fb-pill"><span class="fb-dot" id="fbDot"></span><span id="fbLbl">เชื่อมต่อ Firebase...</span></div>
+</div>
 
-        <!-- Date Picker -->
-        <div class="flex items-center justify-center space-x-2 mb-8">
-            <label for="treatment-date" class="text-lg font-medium text-gray-700">วันที่:</label>
-            <input type="date" id="treatment-date" class="border-gray-300 rounded-md shadow-sm p-2 focus:ring-indigo-500 focus:border-indigo-500">
-        </div>
+<!-- Sidebar -->
+<div class="sidebar">
 
-        <!-- Expense Table -->
-        <div class="space-y-4">
-            <!-- Table Header -->
-            <div class="hidden md:flex bg-gray-50 p-3 rounded-lg items-center space-x-2 md:space-x-4">
-                <div class="w-8 flex-shrink-0"></div> <!-- Spacer for number -->
-                <div class="flex-grow font-bold text-gray-600">รายการ</div>
-                <div class="w-4/12 font-bold text-gray-600 text-right">จำนวนเงิน (บาท)</div>
-                <div class="w-12 flex-shrink-0"></div> <!-- Spacer for delete button -->
-            </div>
+  <!-- Excel (ฐานข้อมูล) -->
+  <div class="sb-sec">
+    <div class="sb-title">📊 ฐานข้อมูล Master List</div>
+    <!-- ยังไม่โหลด -->
+    <div id="xlUploadArea">
+      <div class="dz" onclick="document.getElementById('iXL').click()">
+        <input type="file" id="iXL" accept=".xlsx,.xls,.csv">
+        <span class="dz-icon">📄</span>
+        <h4>อัปโหลด Excel (ครั้งเดียว)</h4>
+        <p>ข้อมูลจะเก็บไว้ใน Firebase<br>ใช้ซ้ำได้ทุกครั้งที่เปิด</p>
+      </div>
+    </div>
+    <!-- โหลดแล้ว -->
+    <div id="xlLoadedArea" style="display:none">
+      <div class="xl-loaded-info">
+        <span class="dot g"></span>
+        <span id="xlLoadedTxt"></span>
+        <span class="ri" onclick="reloadExcel()" title="อัปโหลด Excel ใหม่">🔄 อัปโหลดใหม่</span>
+      </div>
+      <div class="col-chips" id="colChips"></div>
+    </div>
+    <div class="up-progress" id="xlProg">
+      <div class="up-lbl" id="xlProgLbl">กำลังอัปโหลด...</div>
+      <div class="up-bar-wrap"><div class="up-bar" id="xlProgBar" style="width:0%"></div></div>
+    </div>
+  </div>
 
-            <!-- Expense List Container -->
-            <div id="expense-list" class="space-y-3">
-                <!-- Expense items will be injected here by JavaScript -->
-            </div>
-        </div>
+  <!-- PDF (หลายโฟลเดอร์) -->
+  <div class="sb-sec">
+    <div class="sb-title">📁 PDF <span class="sb-badge" id="pdfTotalBadge">0 ไฟล์</span></div>
+    <div class="folder-btns">
+      <button class="fadd" onclick="document.getElementById('iPdf').click()">+ เพิ่มโฟลเดอร์</button>
+      <button class="fclr" id="btnClrPdf" onclick="clrPdf()" style="display:none">🗑 ล้าง</button>
+    </div>
+    <!-- input รองรับหลายโฟลเดอร์ด้วย multiple+webkitdirectory -->
+    <input type="file" id="iPdf" accept=".pdf" multiple webkitdirectory style="display:none">
+    <div class="ftags" id="ftags"></div>
+    <div id="fbPdfInfo" style="display:none">
+      <div class="info-pill"><span class="dot o"></span><span id="fbPdfCnt"></span></div>
+    </div>
+    <div class="up-progress" id="pdfProg">
+      <div class="up-lbl" id="pdfProgLbl">กำลังอัปโหลด...</div>
+      <div class="up-bar-wrap"><div class="up-bar" id="pdfProgBar" style="width:0%"></div></div>
+    </div>
+  </div>
 
-        <!-- Add Item Button -->
-        <div class="mt-6">
-            <button id="add-item-btn" class="w-full flex items-center justify-center gap-2 bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 ease-in-out">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
-                </svg>
-                <span>เพิ่มรายการ</span>
-            </button>
-        </div>
+  <!-- Run -->
+  <div class="sb-sec">
+    <button class="run-btn" id="runBtn" onclick="run()" disabled>🔍 จับคู่ข้อมูล</button>
+    <div class="stats-grid" id="statsGrid" style="display:none">
+      <div class="sc tot"><div class="sn" id="sTot">0</div><div class="sl">PDF ทั้งหมด</div></div>
+      <div class="sc ok"> <div class="sn" id="sOk">0</div> <div class="sl">จับคู่ได้ ✅</div></div>
+      <div class="sc miss"><div class="sn" id="sMiss">0</div><div class="sl">ไม่พบ ❌</div></div>
+      <div class="sc prn"><div class="sn" id="sPrn">0</div><div class="sl">พิมพ์แล้ว 🖨</div></div>
+    </div>
+  </div>
 
-        <!-- Divider -->
-        <hr class="my-6 border-t border-gray-200">
+  <div class="sb-sec">
+    <div class="notice" id="notice">🖨 เบราว์เซอร์จะเปิดพิมพ์ทีละไฟล์ตาม Location<br>กด <strong>Print</strong> แล้วไฟล์ถัดไปเปิดอัตโนมัติ</div>
+  </div>
+</div><!-- /sidebar -->
 
-        <!-- Total & Actions -->
-        <div class="flex justify-between items-center">
-            <!-- Share Button -->
-            <div>
-                 <button id="share-btn" class="flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 ease-in-out">
-                    <svg class="w-5 h-5" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><title>LINE</title><path d="M18.258 16.329c-.234 0-.465-.057-.675-.171a.82.82 0 01-.506-.823c.04-.498.399-2.612.447-2.829.048-.216-.01-.447-.159-.6l-.012-.012c-.177-.156-.42-.216-.651-.168-.348.072-1.938.384-3.15.633-1.212.249-2.229.18-2.658-.093-.429-.273-.87-.78-1.122-1.218-.252-.438-.348-1.011-.276-1.638.072-.627.384-1.686.48-1.962.096-.276.06-.591-.096-.828-.156-.237-.408-.396-.696-.432-.288-.036-2.502-.012-3.414.312-.912.324-1.662 1.134-1.986 2.01-.324.876-.312 2.01.036 3.06.348 1.05.99 2.022 1.83 2.85.84.828 1.818 1.458 2.886 1.866 1.068.408 2.13.582 3.12.51.99-.072 2.22-.42 3.234-1.002.324-.18.66-.366.972-.546.312-.18.636-.366.912-.522.276-.156.492-.246.612-.282.12-.036.216-.048.264-.048.048 0 .084.012.12.024.036.012.06.036.084.06.024.024.036.06.048.096.012.036.012.084.012.132 0 .288-.096.933-.264 1.812-.168.879-.396 1.71-.672 2.49-.276.78-.6 1.512-.948 2.19-.348.678-.72 1.326-1.08 1.926-.12.204-.168.432-.132.66.036.228.168.432.36.564.192.132.42.18.648.132.228-.048.42-.18.54-.372.384-.648.78-1.332 1.164-2.046.384-.714.732-1.47.996-2.226.264-.756.492-1.548.672-2.37.18-.822.288-1.5.324-2.022.036-.522.024-1.086-.036-1.686l-.012-.06c-.012-.48.168-.924.504-1.218.336-.294.78-.42 1.224-.348.444.072 1.056.348 1.836.828.78.48 1.458.858 2.028 1.122.57.264 1.152.264 1.746.012.594-.252 1.02-.732 1.182-1.338.162-.606.06-1.242-.264-1.746-.252-.42-.6-.822-1.008-1.212s-.87-.75-1.368-1.086c-.168-.12-.36-.216-.564-.288z"/></svg>
-                    <span>ส่ง LINE</span>
-                </button>
-            </div>
+<!-- Main -->
+<div class="main">
 
-            <!-- Total -->
-            <div class="flex items-center text-right">
-                <span class="text-xl font-bold text-gray-800">ยอดรวม:</span>
-                <span id="total-amount" class="text-2xl font-bold text-indigo-600 ml-4 w-40">0.00</span>
-            </div>
-        </div>
+  <div class="empty-state" id="emptyHome">
+    <div class="ei">🏭</div>
+    <p>โหลด Excel จาก Firebase หรืออัปโหลดใหม่<br>จากนั้นเพิ่มโฟลเดอร์ PDF แล้วกด "จับคู่"</p>
+  </div>
+
+  <div id="mainContent" style="display:none">
+
+    <!-- ═══ CARD: YARD ═══ -->
+    <div class="card-section" id="yardSection">
+      <div class="cs-header">
+        <span class="cs-title">📦 เลือก Yard</span>
+        <span style="font-size:11px;color:var(--t2);margin-left:4px">คลิกการ์ดเพื่อดู Location และ VIN</span>
+      </div>
+      <div class="yard-grid" id="yardGrid"></div>
     </div>
 
-    <!-- Image Modal (Fallback) -->
-    <div id="image-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50">
-        <div class="bg-white p-4 rounded-lg shadow-xl max-w-lg w-full text-center relative">
-            <button id="close-modal-btn" class="absolute -top-2 -right-2 text-white bg-gray-800 rounded-full h-8 w-8 flex items-center justify-center text-xl font-bold">&times;</button>
-            <h3 class="text-lg font-semibold mb-4 text-gray-800">แชร์รูปภาพรายการค่าใช้จ่าย</h3>
-            <div id="capture-output" class="border rounded-lg overflow-hidden bg-gray-50">
-                <!-- Captured image will be placed here -->
-            </div>
-        </div>
+    <!-- ═══ CARD: LOCATION ═══ -->
+    <div class="card-section" id="locSection" style="display:none">
+      <div class="cs-header">
+        <span class="cs-title">📍 Location</span>
+        <span class="breadcrumb">
+          <span class="bc-item" onclick="backToYard()">Yard ทั้งหมด</span>
+          <span class="bc-sep">›</span>
+          <span class="bc-cur" id="bcYard"></span>
+        </span>
+        <button class="back-btn" onclick="backToYard()">← กลับ</button>
+      </div>
+      <div class="loc-grid" id="locGrid"></div>
     </div>
 
-    <!-- Firebase SDK -->
-    <script type="module">
-        // Import the functions you need from the SDKs you need
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getDatabase, ref, set, onValue, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    <!-- ═══ TABLE ═══ -->
+    <div>
+      <div class="toolbar" style="margin-bottom:8px">
+        <select class="sel-dd" id="filterYard" onchange="syncFromDropdown()"><option value="">📦 Yard ทั้งหมด</option></select>
+        <select class="sel-dd" id="filterLoc"  onchange="syncFromDropdown()"><option value="">📍 Location ทั้งหมด</option></select>
+        <input  class="srch"   id="srch" placeholder="ค้นหา VIN, Gate out..." oninput="doFilter()">
+        <button class="fb2 on" id="fAll"  onclick="setF('all')">ทั้งหมด</button>
+        <button class="fb2"    id="fOk"   onclick="setF('ok')">✅ พบ</button>
+        <button class="fb2"    id="fMiss" onclick="setF('miss')">❌ ไม่พบ</button>
+        <button class="fb2"    id="fPrn"  onclick="setF('prn')">🖨 พิมพ์แล้ว</button>
+        <button class="xbtn"              onclick="exportXL()">⬇ Excel</button>
+      </div>
 
-        // Your web app's Firebase configuration
-        const firebaseConfig = {
-          apiKey: "AIzaSyAv0dWXbEROp-a1V6BzrzNraHOf21fni28",
-          authDomain: "rice2ps.firebaseapp.com",
-          databaseURL: "https://rice2ps-default-rtdb.asia-southeast1.firebasedatabase.app",
-          projectId: "rice2ps",
-          storageBucket: "rice2ps.appspot.com", // Corrected storage bucket
-          messagingSenderId: "579541244964",
-          appId: "1:579541244964:web:28916cd6d5a1329ee24cb1",
-          measurementId: "G-LCGMDBKRQV"
-        };
+      <div class="pbar" id="pbar">
+        <div class="pc"><span id="selCnt">0</span>รายการที่เลือก</div>
+        <button class="bb sel"   onclick="selAllFil()">เลือกทั้งหมด</button>
+        <button class="bb clr"   onclick="clrSel()">ล้าง</button>
+        <button class="bb print" onclick="openModal()">🖨 พิมพ์ที่เลือก</button>
+      </div>
 
-        // Initialize Firebase
-        const app = initializeApp(firebaseConfig);
-        const database = getDatabase(app);
+      <div class="tw">
+        <table>
+          <thead><tr>
+            <th style="width:32px"><div class="cbw"><input type="checkbox" id="cbAll" onchange="togAll(this.checked)"></div></th>
+            <th style="width:38px">#</th>
+            <th>Location</th><th>VIN / Chassis</th><th>Yard</th><th>Gate out</th>
+            <th>ชื่อ PDF</th><th>สถานะ</th><th style="width:85px">พิมพ์</th>
+          </tr></thead>
+          <tbody id="tblBody"></tbody>
+        </table>
+      </div>
+      <div class="pg" id="pg"><span id="pgInfo"></span><div class="pgb" id="pgb"></div></div>
+    </div>
 
-        document.addEventListener('DOMContentLoaded', () => {
-            const expenseList = document.getElementById('expense-list');
-            const addItemBtn = document.getElementById('add-item-btn');
-            const totalAmountEl = document.getElementById('total-amount');
-            const dateInput = document.getElementById('treatment-date');
-            const shareBtn = document.getElementById('share-btn');
-            const imageModal = document.getElementById('image-modal');
-            const closeModalBtn = document.getElementById('close-modal-btn');
-            const captureArea = document.getElementById('capture-area');
-            const statusDot = document.getElementById('status-dot');
-            const statusText = document.getElementById('status-text');
-            
-            // --- Firebase Connection Status Listener ---
-            const connectedRef = ref(database, '.info/connected');
-            onValue(connectedRef, (snap) => {
-                if (snap.val() === true) {
-                    statusDot.className = 'w-3 h-3 rounded-full bg-green-500';
-                    statusText.textContent = 'เชื่อมต่อแล้ว';
-                    statusText.className = 'font-medium text-green-600 text-sm';
-                } else {
-                    statusDot.className = 'w-3 h-3 rounded-full bg-red-500';
-                    statusText.textContent = 'ไม่ได้เชื่อมต่อ';
-                    statusText.className = 'font-medium text-red-600 text-sm';
-                }
-            });
+  </div><!-- /mainContent -->
+</div><!-- /main -->
+</div><!-- /app -->
 
-            // --- Firebase Functions ---
-            const saveDataToFirebase = () => {
-                const date = dateInput.value;
-                if (!date) return;
+<!-- Modal -->
+<div class="mo" id="mo" onclick="if(event.target===this)closeModal()">
+  <div class="md">
+    <h2>🖨 ยืนยันการพิมพ์</h2>
+    <p class="dsub" id="mDesc"></p>
+    <div class="ml" id="mList"></div>
+    <div class="ma">
+      <button class="bcnl"  onclick="closeModal()">ยกเลิก</button>
+      <button class="bconf" onclick="doPrint()">พิมพ์เลย</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
 
-                const dbRef = ref(database, 'expenses/' + date);
-                const dataToSave = {};
-                const itemRows = expenseList.querySelectorAll('.item-row');
-                
-                itemRows.forEach(row => {
-                    const id = row.dataset.id;
-                    const description = row.querySelector('.item-description').value;
-                    const amount = parseFloat(row.querySelector('.amount-input').value) || 0;
-                    if (id && (description || amount > 0)) { // Only save if there's data
-                        dataToSave[id] = { description, amount };
-                    }
-                });
+<script>
+// ══════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════
+let xlData=[], pdfMap={}, fbUrlMap={};
+let rows=[], fil=[];
+let folderReg={};
+let sel=new Set(), printed=new Set();
+let pendingPrint=[];
+let curF='all', curP=1;
+const PS=100;
+let fbReady=false;
+let activeYard=null, activeLoc=null;
 
-                set(dbRef, dataToSave).catch(error => console.error("Error saving data: ", error));
-            };
+const COL_DEFS=[
+  {key:'VIN',     labels:['vin no.','vin no','vin','chassis']},
+  {key:'Yard',    labels:['yard']},
+  {key:'GateOut', labels:['gate out','gateout','gate_out']},
+  {key:'Loc',     labels:['location']},
+];
+const LC_COLORS={C:'#79c0ff',F:'#56d364',A:'#f78166',B:'#e3b341',D:'#bc8cff',E:'#ff7bba',X:'#8b949e'};
 
-            const loadDataFromFirebase = (date) => {
-                if (!date) {
-                    expenseList.innerHTML = '';
-                    // Add 3 empty rows for a new date
-                    for (let i = 0; i < 3; i++) {
-                        createNewItemRow();
-                    }
-                    calculateTotal();
-                    updateItemNumbers();
-                    return;
-                };
-                
-                const dbRef = ref(database, 'expenses/' + date);
-                get(dbRef).then((snapshot) => {
-                    expenseList.innerHTML = ''; // Clear current list before loading
-                    let itemCount = 0;
-                    if (snapshot.exists()) {
-                        const data = snapshot.val();
-                        const dataKeys = Object.keys(data);
-                        itemCount = dataKeys.length;
-                        
-                        dataKeys.forEach(id => {
-                            createNewItemRow(id, data[id]);
-                        });
-                    }
-                    
-                    // Ensure there are always at least 3 rows
-                    const rowsToAdd = 3 - itemCount;
-                    if (rowsToAdd > 0) {
-                        for (let i = 0; i < rowsToAdd; i++) {
-                            createNewItemRow();
-                        }
-                    }
+// ══════════════════════════════════════════════
+//  FIREBASE INIT
+// ══════════════════════════════════════════════
+window.addEventListener('fbready',async()=>{
+  fbReady=true;
+  document.getElementById('fbDot').className='fb-dot ok';
+  document.getElementById('fbLbl').textContent='Firebase ✓';
+  await loadFbExcel();
+  await loadFbPdfList();
+});
+setTimeout(()=>{
+  if(!fbReady){
+    document.getElementById('fbDot').className='fb-dot err';
+    document.getElementById('fbLbl').textContent='Firebase ✗';
+  }
+},6000);
 
-                    calculateTotal();
-                    updateItemNumbers();
-                }).catch((err) => {
-                    console.error("Firebase read failed: ", err);
-                    // Handle UI for error state, e.g., show empty rows
-                    expenseList.innerHTML = '';
-                    for (let i = 0; i < 3; i++) {
-                        createNewItemRow();
-                    }
-                    calculateTotal();
-                    updateItemNumbers();
-                });
-            };
+// ══════════════════════════════════════════════
+//  FIREBASE — โหลด Excel จาก Realtime DB
+// ══════════════════════════════════════════════
+async function loadFbExcel(){
+  try{
+    const {db,dbRef,get,child}=window._fb;
+    const snap=await get(child(dbRef(db),'masterList'));
+    if(snap.exists()){
+      const data=snap.val();
+      xlData=data.rows||[];
+      showXlLoaded(data.filename||'Master List',xlData.length,data.cols||[]);
+      chkReady();
+      toast(`☁️ โหลดฐานข้อมูล ${xlData.length.toLocaleString()} แถว จาก Firebase`);
+    }
+  }catch(e){ console.warn('loadFbExcel:',e); }
+}
 
-            // Set current date as default and load data
-            const today = new Date().toISOString().split('T')[0];
-            dateInput.value = today;
-            loadDataFromFirebase(today);
-            
-            dateInput.addEventListener('change', () => {
-                loadDataFromFirebase(dateInput.value);
-            });
+// ══════════════════════════════════════════════
+//  FIREBASE — โหลดรายชื่อ PDF (URL map)
+// ══════════════════════════════════════════════
+async function loadFbPdfList(){
+  try{
+    const {storage,ref,listAll,getDownloadURL}=window._fb;
+    const res=await listAll(ref(storage,'pdfs/'));
+    let n=0;
+    // โหลด URL แบบ batch (ไม่ await ทีละตัว เร็วกว่า)
+    const tasks=res.items.map(async item=>{
+      try{
+        const vin=item.name.replace(/\.pdf$/i,'').trim().toUpperCase();
+        if(!fbUrlMap[vin]){ fbUrlMap[vin]=await getDownloadURL(item); n++; }
+      }catch(e){}
+    });
+    await Promise.all(tasks);
+    if(n>0){
+      document.getElementById('fbPdfCnt').textContent=`Firebase: ${n} ไฟล์`;
+      document.getElementById('fbPdfInfo').style.display='';
+      chkReady();
+    }
+  }catch(e){ console.warn('loadFbPdfList:',e); }
+}
 
-            // --- Original Functions Modified for Firebase ---
-            const updateItemNumbers = () => {
-                const itemRows = expenseList.querySelectorAll('.item-row');
-                itemRows.forEach((row, index) => {
-                    const numberEl = row.querySelector('.item-number');
-                    if (numberEl) {
-                        numberEl.textContent = index + 1;
-                    }
-                });
-            };
+// ══════════════════════════════════════════════
+//  EXCEL UPLOAD
+// ══════════════════════════════════════════════
+document.getElementById('iXL').onchange=e=>handleXL(e.target.files[0]);
 
-            const calculateTotal = () => {
-                let total = 0;
-                const amountInputs = document.querySelectorAll('.amount-input');
-                amountInputs.forEach(input => {
-                    const value = parseFloat(input.value) || 0;
-                    total += value;
-                });
-                totalAmountEl.textContent = total.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            };
+function findCol(headers,candidates){
+  for(const c of candidates){
+    const f=headers.find(h=>h.trim().toLowerCase()===c);
+    if(f) return f;
+  }
+  return null;
+}
 
-            const createNewItemRow = (id, data = { description: '', amount: '' }) => {
-                const itemId = id || `item-${Date.now()}-${Math.random().toString(36).substring(2)}`;
-                const itemRow = document.createElement('div');
-                itemRow.className = 'item-row flex items-start space-x-2 md:space-x-4 bg-gray-50 p-3 rounded-lg animate-fade-in';
-                itemRow.dataset.id = itemId;
-                
-                const amountValue = data.amount ? parseFloat(data.amount).toFixed(2) : '';
+async function handleXL(f){
+  if(!f) return;
+  const r=new FileReader();
+  r.onload=async e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+      if(!raw.length){toast('❌ ไฟล์ว่างเปล่า',1);return}
+      const headers=Object.keys(raw[0]);
+      const colMap={}, foundCols=[];
+      for(const def of COL_DEFS){
+        const found=findCol(headers,def.labels);
+        colMap[def.key]=found;
+        foundCols.push({key:def.key,col:found});
+      }
+      if(!colMap.VIN){toast(`❌ ไม่พบคอลัมน์ VIN`,1);return}
 
-                itemRow.innerHTML = `
-                    <div class="item-number w-8 flex-shrink-0 flex items-center justify-center font-medium text-gray-600 pt-2"></div>
-                    <div class="flex-grow">
-                        <textarea placeholder="กรอกชื่อรายการ..." class="item-description w-full p-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 resize-none overflow-y-hidden text-lg font-semibold">${data.description || ''}</textarea>
-                    </div>
-                    <div class="w-4/12">
-                        <input type="number" placeholder="0.00" value="${amountValue}" class="amount-input w-full p-2 border border-gray-300 rounded-md text-right focus:ring-indigo-500 focus:border-indigo-500 text-lg font-semibold">
-                    </div>
-                    <div class="w-12 flex-shrink-0 text-right">
-                        <button class="delete-btn text-gray-400 hover:text-red-500 transition duration-150 pt-2">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                        </button>
-                    </div>
-                `;
-
-                expenseList.appendChild(itemRow);
-                updateItemNumbers();
-                
-                const textarea = itemRow.querySelector('.item-description');
-                textarea.style.height = 'auto';
-                textarea.style.height = `${textarea.scrollHeight}px`;
-            };
-
-            addItemBtn.addEventListener('click', () => {
-                createNewItemRow();
-                // No need to save here, the input event will handle it
-            });
-
-            expenseList.addEventListener('click', (e) => {
-                const deleteBtn = e.target.closest('.delete-btn');
-                if (deleteBtn) {
-                    const row = deleteBtn.closest('.item-row');
-                    row.remove();
-                    calculateTotal();
-                    updateItemNumbers();
-                    saveDataToFirebase();
-                }
-            });
-
-            let debounceTimer;
-            expenseList.addEventListener('input', (e) => {
-                if (e.target.classList.contains('item-description')) {
-                    const textarea = e.target;
-                    textarea.style.height = 'auto';
-                    textarea.style.height = `${textarea.scrollHeight}px`;
-                }
-                
-                calculateTotal();
-                
-                clearTimeout(debounceTimer);
-                debounceTimer = setTimeout(() => {
-                    saveDataToFirebase();
-                }, 500);
-            });
-
-            shareBtn.addEventListener('click', () => {
-                const originalButtonContent = shareBtn.innerHTML;
-                shareBtn.blur();
-                shareBtn.textContent = 'กำลังสร้างรูป...';
-                
-                html2canvas(captureArea, {
-                    scale: 2,
-                    useCORS: true,
-                    logging: false,
-                    onclone: (document) => {
-                        const clonedDoc = document;
-                        clonedDoc.getElementById('add-item-btn').style.visibility = 'hidden';
-                        clonedDoc.getElementById('share-btn').style.visibility = 'hidden';
-                        clonedDoc.getElementById('connection-status').style.visibility = 'hidden'; // Hide status in image
-                        clonedDoc.querySelectorAll('.delete-btn').forEach(btn => btn.style.visibility = 'hidden');
-
-                        clonedDoc.querySelectorAll('.item-row').forEach(row => {
-                            const descriptionTextarea = row.querySelector('.item-description');
-                            if (descriptionTextarea) {
-                                const descriptionDiv = clonedDoc.createElement('div');
-                                descriptionDiv.textContent = descriptionTextarea.value || '-';
-                                descriptionDiv.className = 'w-full p-2 text-lg font-black text-gray-800 break-words';
-                                descriptionTextarea.parentNode.replaceChild(descriptionDiv, descriptionTextarea);
-                            }
-
-                            const amountInput = row.querySelector('.amount-input');
-                            if (amountInput) {
-                                const amountDiv = clonedDoc.createElement('div');
-                                const amountValue = parseFloat(amountInput.value) || 0;
-                                amountDiv.textContent = amountValue.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                                amountDiv.className = 'w-full p-2 text-right text-lg font-black text-gray-800';
-                                amountInput.parentNode.replaceChild(amountDiv, amountInput);
-                            }
-                        });
-                    }
-                }).then(canvas => {
-                    canvas.toBlob(async (blob) => {
-                         if (!blob) {
-                            console.error('Canvas to Blob conversion failed.');
-                            alert('ไม่สามารถสร้างไฟล์รูปภาพได้');
-                            shareBtn.innerHTML = originalButtonContent;
-                            return;
-                        }
-
-                        const file = new File([blob], 'รายการค่าใช้จ่าย.png', { type: 'image/png' });
-                        const shareData = {
-                            files: [file],
-                            title: 'รายการค่าใช้จ่ายทำ Treatment',
-                            text: `รายการค่าใช้จ่ายวันที่ ${dateInput.value}`,
-                        };
-                        
-                        if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
-                             try {
-                                await navigator.share(shareData);
-                                shareBtn.innerHTML = originalButtonContent;
-                            } catch (err) {
-                                console.error('Share failed:', err);
-                                shareBtn.innerHTML = originalButtonContent;
-                            }
-                        } else {
-                            const img = new Image();
-                            img.src = canvas.toDataURL('image/png');
-                            img.className = 'w-full h-auto';
-                            const captureOutput = document.getElementById('capture-output');
-                            captureOutput.innerHTML = '';
-                            captureOutput.appendChild(img);
-                            document.getElementById('image-modal').classList.remove('hidden');
-                            shareBtn.innerHTML = originalButtonContent;
-                        }
-                    }, 'image/png');
-                }).catch(err => {
-                    console.error('oops, something went wrong!', err);
-                    alert('ไม่สามารถสร้างรูปภาพได้ กรุณาลองใหม่อีกครั้ง');
-                    shareBtn.innerHTML = originalButtonContent;
-                });
-            });
-
-            const closeModal = () => {
-                imageModal.classList.add('hidden');
-            };
-
-            closeModalBtn.addEventListener('click', closeModal);
-            imageModal.addEventListener('click', (e) => {
-                if (e.target === imageModal) {
-                    closeModal();
-                }
-            });
+      // อ่านข้อมูล
+      xlData=[];
+      const seen=new Set();
+      let skip=0,dupe=0;
+      for(const row of raw){
+        const vin=String(row[colMap.VIN]||'').trim().toUpperCase();
+        if(!vin){skip++;continue}
+        if(seen.has(vin)){dupe++;continue}
+        seen.add(vin);
+        xlData.push({
+          VIN:vin,
+          Loc: colMap.Loc?String(row[colMap.Loc]||'').trim().toUpperCase():'',
+          Yard:colMap.Yard?String(row[colMap.Yard]||'').trim():'',
+          GateOut:colMap.GateOut?String(row[colMap.GateOut]||'').trim():'',
         });
-    </script>
-    <style>
-      @keyframes fade-in {
-        from { opacity: 0; transform: translateY(-10px); }
-        to { opacity: 1; transform: translateY(0); }
       }
-      .animate-fade-in {
-        animation: fade-in 0.3s ease-out forwards;
+
+      showXlLoaded(f.name, xlData.length, foundCols);
+      let msg=`✅ อ่าน Excel ${xlData.length.toLocaleString()} แถว`;
+      if(dupe) msg+=` · ซ้ำ ${dupe} ข้าม`;
+      if(skip) msg+=` · ว่าง ${skip} ข้าม`;
+      toast(msg);
+      chkReady();
+
+      // บันทึกลง Firebase Realtime DB
+      if(fbReady){
+        try{
+          const {db,dbRef,set}=window._fb;
+          await set(dbRef(db,'masterList'),{filename:f.name,rows:xlData,cols:foundCols,updatedAt:Date.now()});
+          toast('☁️ บันทึกฐานข้อมูลลง Firebase แล้ว');
+        }catch(err){ toast('⚠️ บันทึก Firebase ไม่สำเร็จ: '+err.message,2); }
       }
-    </style>
+
+      // อัปโหลดไฟล์ Excel ขึ้น Storage ด้วย
+      if(fbReady) uploadToStorage(f,'excel/'+f.name,'xlProg','xlProgBar','xlProgLbl');
+    }catch(err){toast('❌ อ่าน Excel ไม่ได้: '+err.message,1)}
+  };
+  r.readAsArrayBuffer(f);
+}
+
+function showXlLoaded(filename,count,cols){
+  document.getElementById('xlUploadArea').style.display='none';
+  document.getElementById('xlLoadedArea').style.display='block';
+  document.getElementById('xlLoadedTxt').textContent=`${filename}  (${count.toLocaleString()} แถว)`;
+  document.getElementById('colChips').innerHTML=cols.map(c=>
+    `<span class="chip ${c.col?'ok':'no'}">${c.col?'✓':'✗'} ${c.key==='VIN'?'Vin No.':c.key==='Loc'?'location':c.key==='GateOut'?'Gate out':c.key}</span>`
+  ).join('');
+}
+
+function reloadExcel(){
+  document.getElementById('xlUploadArea').style.display='';
+  document.getElementById('xlLoadedArea').style.display='none';
+  document.getElementById('iXL').value='';
+  document.getElementById('iXL').click();
+}
+
+// ══════════════════════════════════════════════
+//  PDF UPLOAD — หลายโฟลเดอร์พร้อมกัน
+// ══════════════════════════════════════════════
+document.getElementById('iPdf').onchange=e=>addFolders(e.target.files);
+
+function addFolders(files){
+  if(!files.length) return;
+  // จัดกลุ่มโฟลเดอร์
+  const folderFiles={};
+  for(const f of files){
+    if(!f.name.toLowerCase().endsWith('.pdf')) continue;
+    let fn='ไม่ทราบชื่อ';
+    if(f.webkitRelativePath){
+      const p=f.webkitRelativePath.split('/');
+      if(p.length>1) fn=p[0];
+    }
+    if(!folderFiles[fn]) folderFiles[fn]=[];
+    folderFiles[fn].push(f);
+  }
+
+  let totalAdded=0, totalDupe=0;
+  const newFiles=[];
+  for(const[fn,flist]of Object.entries(folderFiles)){
+    let added=0,dupe=0;
+    for(const f of flist){
+      const vin=f.name.replace(/\.pdf$/i,'').trim().toUpperCase();
+      if(pdfMap[vin]||fbUrlMap[vin]){dupe++;totalDupe++;continue}
+      pdfMap[vin]=f; newFiles.push(f); added++; totalAdded++;
+    }
+    folderReg[fn]=(folderReg[fn]||0)+added;
+    if(dupe>0) toast(`⚠️ "${fn}": ซ้ำ ${dupe} ไฟล์ — ข้ามแล้ว`,2);
+  }
+
+  document.getElementById('iPdf').value='';
+  updatePdfUI(); chkReady();
+
+  const fnames=Object.keys(folderFiles).join(', ');
+  let msg=`✅ เพิ่ม ${Object.keys(folderFiles).length} โฟลเดอร์ — ${totalAdded.toLocaleString()} ไฟล์`;
+  if(totalDupe>0) msg+=`\n⚠️ ซ้ำ ${totalDupe} ไฟล์ ข้ามไปแล้ว`;
+  toast(msg,totalDupe>0?2:0);
+
+  // อัปโหลด PDF ขึ้น Firebase
+  if(fbReady && newFiles.length>0) uploadPdfBatch(newFiles);
+}
+
+async function uploadPdfBatch(files){
+  const prog=document.getElementById('pdfProg');
+  const bar=document.getElementById('pdfProgBar');
+  const lbl=document.getElementById('pdfProgLbl');
+  prog.classList.add('show');
+  let done=0;
+  const {storage,ref,uploadBytesResumable,getDownloadURL}=window._fb;
+
+  // อัปโหลดแบบ concurrent (5 ไฟล์พร้อมกัน)
+  const CONCUR=5;
+  for(let i=0;i<files.length;i+=CONCUR){
+    const batch=files.slice(i,i+CONCUR);
+    await Promise.all(batch.map(async f=>{
+      const vin=f.name.replace(/\.pdf$/i,'').trim().toUpperCase();
+      if(fbUrlMap[vin]){done++;return;}
+      try{
+        const storRef=ref(storage,'pdfs/'+f.name);
+        await new Promise((res,rej)=>{
+          const task=uploadBytesResumable(storRef,f);
+          task.on('state_changed',null,rej,async()=>{
+            fbUrlMap[vin]=await getDownloadURL(task.snapshot.ref); res();
+          });
+        });
+      }catch(e){ console.warn('upload err:',f.name); }
+      done++;
+    }));
+    const pct=Math.round(done/files.length*100);
+    bar.style.width=pct+'%';
+    lbl.textContent=`☁️ อัปโหลด Firebase: ${done}/${files.length} (${pct}%)`;
+  }
+  lbl.textContent=`✅ อัปโหลด Firebase เสร็จ ${done} ไฟล์`;
+  setTimeout(()=>prog.classList.remove('show'),3000);
+
+  // อัปเดต count
+  document.getElementById('fbPdfCnt').textContent=`Firebase: ${Object.keys(fbUrlMap).length} ไฟล์`;
+  document.getElementById('fbPdfInfo').style.display='';
+  toast(`☁️ อัปโหลด Firebase สำเร็จ ${done} ไฟล์`);
+}
+
+async function uploadToStorage(file,path,progId,barId,lblId){
+  const prog=document.getElementById(progId);
+  const bar=document.getElementById(barId);
+  const lbl=document.getElementById(lblId);
+  prog.classList.add('show');
+  try{
+    const {storage,ref,uploadBytesResumable}=window._fb;
+    const storRef=ref(storage,path);
+    await new Promise((res,rej)=>{
+      const task=uploadBytesResumable(storRef,file);
+      task.on('state_changed',
+        s=>{const p=Math.round(s.bytesTransferred/s.totalBytes*100);bar.style.width=p+'%';lbl.textContent=`อัปโหลด: ${p}%`;},
+        rej,()=>{lbl.textContent='✅ สำเร็จ';res();});
+    });
+  }catch(e){ lbl.textContent='⚠️ ไม่สำเร็จ'; console.warn(e); }
+  setTimeout(()=>prog.classList.remove('show'),3000);
+}
+
+function updatePdfUI(){
+  const total=Object.keys(pdfMap).length;
+  document.getElementById('pdfTotalBadge').textContent=`${total.toLocaleString()} ไฟล์`;
+  document.getElementById('btnClrPdf').style.display=total?'':'none';
+  document.getElementById('ftags').innerHTML=Object.entries(folderReg).map(([n,c])=>
+    `<span class="ftag">📁 ${n} <span style="color:var(--a2)">(${c})</span>
+     <span class="rm" onclick="removeFolder('${encodeURIComponent(n)}')" title="ลบ">✕</span></span>`
+  ).join('');
+}
+
+function removeFolder(enc){
+  const name=decodeURIComponent(enc);
+  for(const[v,f]of Object.entries(pdfMap)){
+    if((f.webkitRelativePath||'').split('/')[0]===name) delete pdfMap[v];
+  }
+  delete folderReg[name];
+  if(!Object.keys(folderReg).length){clrPdf();return}
+  updatePdfUI(); chkReady();
+  toast(`🗑 ลบโฟลเดอร์ "${name}" แล้ว`);
+}
+
+function clrPdf(){
+  pdfMap={}; folderReg={};
+  document.getElementById('pdfTotalBadge').textContent='0 ไฟล์';
+  document.getElementById('btnClrPdf').style.display='none';
+  document.getElementById('ftags').innerHTML='';
+  document.getElementById('iPdf').value='';
+  chkReady(); toast('🗑 ล้าง PDF local ทั้งหมดแล้ว');
+}
+
+function chkReady(){
+  const hasPdf=Object.keys(pdfMap).length>0||Object.keys(fbUrlMap).length>0;
+  document.getElementById('runBtn').disabled=!(xlData.length&&hasPdf);
+}
+
+// ══════════════════════════════════════════════
+//  RUN
+// ══════════════════════════════════════════════
+function run(){
+  rows=[]; sel.clear();
+  const mv=new Set(xlData.filter(r=>r.Loc).map(r=>r.VIN));
+  for(const r of xlData.filter(r=>r.Loc)){
+    const fo=pdfMap[r.VIN]||null;
+    const fbUrl=fbUrlMap[r.VIN]||null;
+    const hasPdf=!!(fo||fbUrl);
+    rows.push({Loc:r.Loc,VIN:r.VIN,Yard:r.Yard,GateOut:r.GateOut,
+               File:fo?fo.name:fbUrl?r.VIN+'.pdf ☁️':'—',
+               FO:fo,FbUrl:fbUrl,St:hasPdf?'ok':'miss'});
+  }
+  for(const[v,f]of Object.entries(pdfMap)){
+    if(!mv.has(v))
+      rows.push({Loc:'⚠️ ไม่มีใน List',VIN:v,Yard:'',GateOut:'',File:f.name,FO:f,FbUrl:fbUrlMap[v]||null,St:'warn'});
+  }
+  for(const[v,url]of Object.entries(fbUrlMap)){
+    if(!mv.has(v)&&!pdfMap[v])
+      rows.push({Loc:'⚠️ ไม่มีใน List',VIN:v,Yard:'',GateOut:'',File:v+'.pdf ☁️',FO:null,FbUrl:url,St:'warn'});
+  }
+  rows.sort((a,b)=>lk(a.Loc).localeCompare(lk(b.Loc)));
+  buildDropdowns();
+  updateStats();
+  buildYardCards();
+  document.getElementById('emptyHome').style.display='none';
+  document.getElementById('mainContent').style.display='block';
+  document.getElementById('statsGrid').style.display='grid';
+  document.getElementById('topSub').textContent=`${rows.length.toLocaleString()} รายการ`;
+  doFilter();
+  toast(`🎉 จับคู่สำเร็จ ${rows.filter(r=>r.St==='ok').length.toLocaleString()} รายการ`);
+}
+
+function updateStats(){
+  const ok=rows.filter(r=>r.St==='ok').length;
+  const miss=rows.filter(r=>r.St==='miss').length;
+  document.getElementById('sTot').textContent=(Object.keys(pdfMap).length+Object.keys(fbUrlMap).length).toLocaleString();
+  document.getElementById('sOk').textContent=ok.toLocaleString();
+  document.getElementById('sMiss').textContent=miss.toLocaleString();
+  document.getElementById('sPrn').textContent=printed.size.toLocaleString();
+}
+
+// ══════════════════════════════════════════════
+//  DROPDOWNS
+// ══════════════════════════════════════════════
+function buildDropdowns(){
+  const yards=[...new Set(rows.map(r=>r.Yard).filter(Boolean))].sort();
+  const locs=[...new Set(rows.map(r=>r.Loc).filter(l=>!l.startsWith('⚠')))].sort((a,b)=>lk(a).localeCompare(lk(b)));
+  document.getElementById('filterYard').innerHTML='<option value="">📦 Yard ทั้งหมด</option>'+yards.map(y=>`<option>${y}</option>`).join('');
+  document.getElementById('filterLoc').innerHTML='<option value="">📍 Location ทั้งหมด</option>'+locs.map(l=>`<option>${l}</option>`).join('');
+}
+
+// ══════════════════════════════════════════════
+//  CARD — YARD
+// ══════════════════════════════════════════════
+function buildYardCards(){
+  const yMap={};
+  for(const r of rows){
+    const y=r.Yard||'(ไม่ระบุ)';
+    if(!yMap[y]) yMap[y]={total:0,hasPdf:0,prn:0};
+    yMap[y].total++;
+    if(r.St==='ok'||r.St==='warn') yMap[y].hasPdf++;
+    if(printed.has(r.VIN)) yMap[y].prn++;
+  }
+  const yards=Object.keys(yMap).sort();
+  document.getElementById('yardGrid').innerHTML=yards.map(y=>{
+    const d=yMap[y];
+    const pct=d.hasPdf?Math.round(d.prn/d.hasPdf*100):0;
+    const allPrinted=d.hasPdf>0&&d.prn>=d.hasPdf;
+    const hasPdf=d.hasPdf>0;
+    const cls=allPrinted?'all-printed':hasPdf?'has-pdf':'';
+    const icon=allPrinted?'✅':hasPdf?'🟢':'⬜';
+    const isActive=activeYard===y;
+    return `<div class="yard-card ${cls}${isActive?' active':''}" onclick="selectYard('${encodeURIComponent(y)}')">
+      <div class="yc-glow"></div>
+      <div class="yc-status">${icon}</div>
+      <div class="yc-name">${y}</div>
+      <div class="yc-info">${d.total} คัน · PDF ${d.hasPdf}<br>🖨 พิมพ์ ${d.prn} แล้ว</div>
+      <div class="yc-prog-wrap"><div class="yc-prog" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function selectYard(enc){
+  activeYard=decodeURIComponent(enc); activeLoc=null;
+  document.querySelectorAll('.yard-card').forEach(c=>c.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('bcYard').textContent=activeYard;
+  document.getElementById('locSection').style.display='block';
+  buildLocCards(activeYard);
+  document.getElementById('filterYard').value=activeYard;
+  document.getElementById('filterLoc').value='';
+  document.getElementById('srch').value='';
+  doFilter();
+}
+
+function backToYard(){
+  activeYard=null; activeLoc=null;
+  document.getElementById('locSection').style.display='none';
+  document.getElementById('filterYard').value='';
+  document.getElementById('filterLoc').value='';
+  document.querySelectorAll('.yard-card').forEach(c=>c.classList.remove('active'));
+  doFilter();
+  buildYardCards();
+}
+
+// ══════════════════════════════════════════════
+//  CARD — LOCATION
+// ══════════════════════════════════════════════
+function buildLocCards(yard){
+  const subset=rows.filter(r=>(r.Yard||'(ไม่ระบุ)')===yard);
+  const lMap={};
+  for(const r of subset){
+    if(!lMap[r.Loc]) lMap[r.Loc]={total:0,hasPdf:0,prn:0};
+    lMap[r.Loc].total++;
+    if(r.St==='ok'||r.St==='warn') lMap[r.Loc].hasPdf++;
+    if(printed.has(r.VIN)) lMap[r.Loc].prn++;
+  }
+  const locs=Object.keys(lMap).sort((a,b)=>lk(a).localeCompare(lk(b)));
+  document.getElementById('locGrid').innerHTML=locs.map(l=>{
+    const d=lMap[l];
+    const pct=d.hasPdf?Math.round(d.prn/d.hasPdf*100):0;
+    const allPrinted=d.hasPdf>0&&d.prn>=d.hasPdf;
+    const hasPdf=d.hasPdf>0;
+    const cls=allPrinted?'all-printed':hasPdf?'has-pdf':'';
+    const blk=(l.match(/^([A-Za-z]+)/)||['','X'])[1].toUpperCase();
+    const col=LC_COLORS[blk]||LC_COLORS.X;
+    const lcCls=['C','F','A','B','D','E'].includes(blk)?`LC-${blk}`:'LC-X';
+    const isActive=activeLoc===l;
+    return `<div class="loc-card ${lcCls} ${cls}${isActive?' active':''}" onclick="selectLoc('${encodeURIComponent(l)}',this)">
+      <div class="lc-name">${l}</div>
+      <div class="lc-info">${d.total} คัน · PDF ${d.hasPdf}<br>🖨 ${d.prn} แล้ว</div>
+      <div class="lc-prog-wrap"><div class="lc-prog" style="width:${pct}%;background:${col}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function selectLoc(enc,el){
+  activeLoc=decodeURIComponent(enc);
+  document.querySelectorAll('.loc-card').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('filterLoc').value=activeLoc;
+  document.getElementById('srch').value='';
+  doFilter();
+  document.querySelector('.tw').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function syncFromDropdown(){
+  const y=document.getElementById('filterYard').value;
+  const l=document.getElementById('filterLoc').value;
+  if(y!==activeYard){
+    activeYard=y||null; activeLoc=null;
+    if(y){
+      document.getElementById('bcYard').textContent=y;
+      document.getElementById('locSection').style.display='block';
+      buildLocCards(y);
+    } else {
+      document.getElementById('locSection').style.display='none';
+    }
+    buildYardCards();
+  }
+  if(l!==activeLoc) activeLoc=l||null;
+  doFilter();
+}
+
+// ══════════════════════════════════════════════
+//  FILTER + RENDER TABLE
+// ══════════════════════════════════════════════
+function setF(f){
+  curF=f;
+  ['All','Ok','Miss','Prn'].forEach(x=>document.getElementById('f'+x).classList.remove('on'));
+  document.getElementById('f'+f[0].toUpperCase()+f.slice(1)).classList.add('on');
+  doFilter();
+}
+
+function doFilter(){
+  const q=document.getElementById('srch').value.trim().toLowerCase();
+  const fy=document.getElementById('filterYard').value;
+  const fl=document.getElementById('filterLoc').value;
+  fil=rows.filter(r=>{
+    const mf=curF==='all'||(curF==='ok'&&r.St==='ok')||(curF==='miss'&&r.St==='miss')||(curF==='prn'&&printed.has(r.VIN));
+    const my=!fy||r.Yard===fy;
+    const ml=!fl||r.Loc===fl;
+    const ms=!q||[r.VIN,r.Loc,r.Yard,r.GateOut,r.File].some(v=>v.toLowerCase().includes(q));
+    return mf&&my&&ml&&ms;
+  });
+  curP=1; renderTbl();
+}
+
+function renderTbl(){
+  const tb=document.getElementById('tblBody');
+  if(!fil.length){
+    tb.innerHTML=`<tr><td colspan="9" style="text-align:center;padding:32px;color:var(--t2)">ไม่พบรายการ</td></tr>`;
+    document.getElementById('pg').style.display='none'; upBar(); return;
+  }
+  document.getElementById('pg').style.display='';
+  const s=(curP-1)*PS, pg=fil.slice(s,s+PS);
+  const pvins=pg.filter(r=>r.St!=='miss').map(r=>r.VIN);
+  const allChk=pvins.length>0&&pvins.every(v=>sel.has(v));
+  const cb=document.getElementById('cbAll');
+  cb.checked=allChk; cb.indeterminate=!allChk&&pvins.some(v=>sel.has(v));
+  tb.innerHTML=pg.map((r,i)=>{
+    const num=s+i+1;
+    const blk=(r.Loc.match(/^([A-Za-z]+)/)||['','X'])[1].toUpperCase();
+    const bc=['A','B','C','D','E','F'].includes(blk)?`b${blk}`:'bX';
+    const chk=sel.has(r.VIN), isPrn=printed.has(r.VIN), canSel=r.St!=='miss';
+    const stH=isPrn?`<span class="sb prn">🖨 พิมพ์แล้ว</span>`
+              :r.St==='ok'?`<span class="sb ok">✅ พบไฟล์</span>`
+              :r.St==='miss'?`<span class="sb miss">❌ ไม่พบ PDF</span>`
+              :`<span class="sb warn">⚠️ ไม่มีใน List</span>`;
+    const pb=canSel?`<button class="pbtn ${isPrn?'prtd':''}" onclick="prtOne('${r.VIN}')">${isPrn?'🖨 ซ้ำ':'🖨 พิมพ์'}</button>`
+                   :`<button class="pbtn" disabled>—</button>`;
+    const fbBadge=r.FbUrl&&!r.FO?'☁️ ':''
+    return `<tr class="${isPrn?'printed':''} ${chk?'sel':''}" id="TR${r.VIN}">
+      <td><div class="cbw"><input type="checkbox" ${canSel?'':'disabled'} ${chk?'checked':''} onchange="togRow('${r.VIN}',this.checked)"></div></td>
+      <td style="color:var(--t2);font-size:10px;font-family:var(--M)">${num}</td>
+      <td><span class="lb ${bc}">${r.Loc}</span></td>
+      <td><span class="vt">${r.VIN}</span></td>
+      <td>${r.Yard?`<span class="yt">${r.Yard}</span>`:'<span style="color:var(--bd)">—</span>'}</td>
+      <td>${r.GateOut?`<span class="gt">${r.GateOut}</span>`:'<span style="color:var(--bd)">—</span>'}</td>
+      <td><span class="ft" title="${r.File}">${fbBadge}${r.File}</span></td>
+      <td>${stH}</td>
+      <td>${pb}</td>
+    </tr>`;
+  }).join('');
+  renderPg(); upBar();
+}
+
+// ══════════════════════════════════════════════
+//  SELECTION
+// ══════════════════════════════════════════════
+function togRow(vin,chk){
+  chk?sel.add(vin):sel.delete(vin);
+  document.getElementById('TR'+vin)?.classList.toggle('sel',chk);
+  updCbAll(); upBar();
+}
+function togAll(chk){
+  const s=(curP-1)*PS, pg=fil.slice(s,s+PS);
+  pg.filter(r=>r.St!=='miss').forEach(r=>chk?sel.add(r.VIN):sel.delete(r.VIN));
+  renderTbl();
+}
+function selAllFil(){
+  fil.filter(r=>r.St!=='miss').forEach(r=>sel.add(r.VIN));
+  renderTbl(); toast(`✅ เลือก ${sel.size.toLocaleString()} รายการ`);
+}
+function clrSel(){ sel.clear(); renderTbl(); }
+function updCbAll(){
+  const s=(curP-1)*PS, pg=fil.slice(s,s+PS);
+  const pv=pg.filter(r=>r.St!=='miss').map(r=>r.VIN);
+  const ac=pv.length>0&&pv.every(v=>sel.has(v));
+  const cb=document.getElementById('cbAll');
+  cb.checked=ac; cb.indeterminate=!ac&&pv.some(v=>sel.has(v));
+}
+function upBar(){
+  document.getElementById('selCnt').textContent=sel.size.toLocaleString();
+  document.getElementById('pbar').className=sel.size?'pbar on':'pbar';
+}
+
+// ══════════════════════════════════════════════
+//  PRINT
+// ══════════════════════════════════════════════
+function prtOne(vin){
+  const r=rows.find(x=>x.VIN===vin);
+  if(!r||r.St==='miss'){toast('❌ ไม่พบไฟล์ PDF',1);return}
+  pendingPrint=[r]; openModal();
+}
+function openModal(){
+  if(!pendingPrint.length){
+    const s=rows.filter(r=>sel.has(r.VIN)&&r.St!=='miss').sort((a,b)=>lk(a.Loc).localeCompare(lk(b.Loc)));
+    if(!s.length){toast('❌ ไม่มีรายการที่เลือก',1);return}
+    pendingPrint=s;
+  }
+  document.getElementById('mDesc').textContent=`จะสั่งพิมพ์ ${pendingPrint.length} ไฟล์ ตามลำดับ Location`;
+  document.getElementById('mList').innerHTML=pendingPrint.map(r=>
+    `<div class="mi"><span class="mloc">${r.Loc}</span><span class="mvin">${r.VIN}</span>
+     <span style="font-family:var(--M);font-size:10px;color:var(--w)">${r.Yard||'—'}</span>
+     <span style="font-family:var(--M);font-size:10px;color:var(--a3)">${r.GateOut||'—'}</span></div>`
+  ).join('');
+  document.getElementById('mo').classList.add('open');
+}
+function closeModal(){ document.getElementById('mo').classList.remove('open'); pendingPrint=[]; }
+
+// ── Print via hidden iframe (ไม่ต้อง popup / window.open) ──
+function printViaIframe(blobUrl){
+  return new Promise(res=>{
+    const iframe=document.getElementById('printFrame');
+    iframe.onload=()=>{
+      try{
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      }catch(e){ console.warn('iframe print err:',e); }
+      setTimeout(res, 1500);
+    };
+    iframe.src=blobUrl;
+  });
+}
+
+async function getBlobUrl(r){
+  if(r.FO){
+    return URL.createObjectURL(r.FO);
+  }
+  if(r.FbUrl){
+    try{
+      const resp=await fetch(r.FbUrl);
+      if(!resp.ok) throw new Error('fetch failed');
+      const blob=await resp.blob();
+      return URL.createObjectURL(blob);
+    }catch(e){
+      // fallback: เปิด tab ใหม่ถ้า fetch ไม่ได้ (CORS)
+      console.warn('fetch blob failed, fallback to window.open',e);
+      return null;
+    }
+  }
+  return null;
+}
+
+async function doPrint(){
+  closeModal();
+  const list=[...pendingPrint]; pendingPrint=[];
+  if(!list.length) return;
+  document.getElementById('notice').className='notice on';
+
+  let done=0, fail=0;
+  toast(`🖨 กำลังพิมพ์ ${list.length} ไฟล์...`);
+
+  for(const r of list){
+    try{
+      const blobUrl=await getBlobUrl(r);
+      if(blobUrl){
+        await printViaIframe(blobUrl);
+        // revoke หลังพิมพ์
+        setTimeout(()=>URL.revokeObjectURL(blobUrl), 3000);
+        done++;
+      } else if(r.FbUrl){
+        // fallback window.open (กรณี CORS block fetch)
+        const w=window.open(r.FbUrl,'_blank');
+        if(w){ setTimeout(()=>{ try{w.print();}catch(e){} },2000); done++; }
+        else { fail++; toast('⚠️ เบราว์เซอร์ block popup — กรุณาอนุญาต Popup แล้วลองใหม่',2); }
+        await new Promise(res=>setTimeout(res,2500));
+      } else { fail++; }
+      printed.add(r.VIN);
+    }catch(e){
+      console.warn('print err:',r.VIN, e);
+      fail++;
+    }
+    // หน่วงเวลาระหว่างไฟล์ให้เครื่องพิมพ์รับงาน
+    if(list.indexOf(r)<list.length-1)
+      await new Promise(res=>setTimeout(res,800));
+  }
+
+  updateStats(); renderTbl();
+  buildYardCards();
+  if(activeYard) buildLocCards(activeYard);
+
+  if(fail===0)
+    toast(`✅ ส่งพิมพ์ ${done} ไฟล์เรียบร้อย 🟢`);
+  else
+    toast(`⚠️ พิมพ์สำเร็จ ${done} ไฟล์ / ไม่สำเร็จ ${fail} ไฟล์`,2);
+}
+
+// ══════════════════════════════════════════════
+//  EXPORT
+// ══════════════════════════════════════════════
+function exportXL(){
+  if(!rows.length) return;
+  const d=[['ลำดับ','Location','VIN','Yard','Gate out','ชื่อ PDF','แหล่ง','สถานะ','พิมพ์แล้ว']];
+  rows.forEach((r,i)=>d.push([i+1,r.Loc,r.VIN,r.Yard||'',r.GateOut||'',r.File,
+    r.FbUrl?'☁️ Firebase':r.FO?'💾 Local':'—',
+    r.St==='ok'?'✅ พบ':r.St==='miss'?'❌ ไม่พบ':'⚠️ ไม่มีใน List',
+    printed.has(r.VIN)?'🖨':''
+  ]));
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet(d);
+  ws['!cols']=[6,12,22,10,12,28,12,14,10].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb,ws,'Print Order');
+  XLSX.writeFile(wb,'yard_print_order.xlsx');
+  toast('⬇ Export เรียบร้อย');
+}
+
+// ══════════════════════════════════════════════
+//  PAGINATION
+// ══════════════════════════════════════════════
+function renderPg(){
+  const tot=fil.length, pages=Math.ceil(tot/PS);
+  if(!pages){document.getElementById('pg').style.display='none';return}
+  const s=(curP-1)*PS+1, e=Math.min(curP*PS,tot);
+  document.getElementById('pgInfo').textContent=`${s}–${e} จาก ${tot.toLocaleString()}`;
+  const pgb=document.getElementById('pgb'); pgb.innerHTML='';
+  const add=(lb,p,dis)=>{
+    const b=document.createElement('button'); b.className='pgbtn'+(p===curP?' on':'');
+    b.textContent=lb; b.disabled=dis;
+    if(!dis) b.onclick=()=>{curP=p;renderTbl();}; pgb.appendChild(b);
+  };
+  add('‹',curP-1,curP===1);
+  pgRange(curP,pages).forEach(p=>{
+    if(typeof p==='number') add(p,p,false);
+    else{ const sp=document.createElement('span');sp.textContent='…';sp.style.cssText='padding:0 3px;color:var(--t2)';pgb.appendChild(sp); }
+  });
+  add('›',curP+1,curP===pages);
+}
+function pgRange(c,t){
+  if(t<=7) return Array.from({length:t},(_,i)=>i+1);
+  const s=new Set([1,t,c]);
+  for(let i=-2;i<=2;i++) if(c+i>=1&&c+i<=t) s.add(c+i);
+  const a=[...s].sort((x,y)=>x-y), r=[];
+  a.forEach((x,i)=>{if(i>0&&x-a[i-1]>1)r.push('…');r.push(x)});
+  return r;
+}
+function lk(loc){
+  const m=loc.match(/^([A-Za-z]+)(\d+)/);
+  return m?m[1]+String(parseInt(m[2])).padStart(6,'0'):loc;
+}
+function toast(msg,err=0){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast on'+(err===1?' err':err===2?' warn':'');
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('on'),4500);
+}
+</script>
+
+<!-- Hidden iframe for printing — ไม่ต้องการ popup -->
+<iframe id="printFrame" style="display:none;position:fixed;top:-9999px;left:-9999px;width:1px;height:1px" tabindex="-1"></iframe>
 </body>
 </html>
